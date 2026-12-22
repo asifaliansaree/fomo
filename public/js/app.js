@@ -41,7 +41,7 @@
     boot: null, me: null,
     city: localGet('city', null), // defaults to the first live city once data has loaded
     f: { ...FDEF }, vf: { ...VFDEF },
-    av: {}, bw: {}, chat: {},
+    av: {}, bw: {}, chat: {}, requests: {},
     bookings: null, hostOverview: null, hostEvents: null, adminQ: null, adminErr: null,
     hold: null, checkout: null, otp: null, hostBookings: null,
     loc: localGet('loc', null), // { lat, lng, label, ts } once the person shares or picks a location
@@ -152,6 +152,9 @@
   const locLabel = () => (S.loc ? S.loc.label.replace(/^near /, '') : '');
   const crewById = (id) => CREWS.find((c) => c.id === id);
   const isJoined = (id) => !!(S.me && S.me.joined.includes(id));
+  const isRequested = (id) => !!(S.me && S.me.requested.includes(id));
+  /** The founder answers join requests; the admin does it for sample crews, which have no owner account. */
+  const canManageCrew = (c) => !!(S.me && c && c.visibility === 'Members approve' && (c.ownerId ? c.ownerId === S.me.id : S.me.role === 'admin'));
   const isSaved = (id) => !!(S.me && S.me.saved.includes(id));
 
   /* ================= Icons ================= */
@@ -260,13 +263,13 @@
     const joined = isJoined(c.id);
     const next = c.events.map((id) => EV[id]).filter(Boolean)[0];
     return `<div class="crew-row">${aura(c.cat, c.id, '')}<div style="min-width:0"><b><a href="/crews/${c.id}">${esc(c.name)}</a></b><div class="sub">${faces(c.faces, 4)}<span class="num">${plural(c.members, 'member')}</span>${next ? `<span>·</span><span>Next: ${esc(dayLabel(next.ts))}</span>` : ''}</div></div>
-      <button class="btn btn-sm ${joined ? 'btn-ink' : 'btn-ghost'}" data-act="${joined ? 'leave' : 'join'}" data-crew="${c.id}" aria-pressed="${joined}">${joined ? 'Joined' : 'Join'}</button></div>`;
+      <button class="btn btn-sm ${joined ? 'btn-ink' : 'btn-ghost'}" data-act="${joined || isRequested(c.id) ? 'leave' : 'join'}" data-crew="${c.id}" aria-pressed="${joined}">${joined ? 'Joined' : isRequested(c.id) ? 'Requested' : c.visibility === 'Members approve' ? 'Ask to join' : 'Join'}</button></div>`;
   }
   function crewCard(c) {
     const joined = isJoined(c.id);
     const next = c.events.map((id) => EV[id]).filter(Boolean)[0];
     return `<article class="ccard"><div class="art">${aura(c.cat, c.id + 'c', c.word)}</div><div class="cbody">
-      <div class="row-wrap" style="gap:6px"><span class="tag">${esc(CAT[c.cat].short)}</span>${c.status === 'pending' ? '<span class="tag tag-warn">In review</span>' : ''}${joined ? '<span class="tag tag-ink">Joined</span>' : ''}</div>
+      <div class="row-wrap" style="gap:6px"><span class="tag">${esc(CAT[c.cat].short)}</span>${c.status === 'pending' ? '<span class="tag tag-warn">In review</span>' : ''}${joined ? '<span class="tag tag-ink">Joined</span>' : isRequested(c.id) ? '<span class="tag tag-violet">Requested</span>' : ''}</div>
       <h3><a href="/crews/${c.id}">${esc(c.name)}</a></h3><p>${esc(c.desc)}</p>
       <p style="font-size:13.5px;color:var(--ink)">${next ? `Next: ${esc(next.title)}, ${dayLabel(next.ts)}` : '<span class="muted">No upcoming plans yet</span>'}</p>
       <div class="cfoot"><span class="row-wrap" style="gap:8px">${faces(c.faces, 3)}<span class="muted num">${plural(c.members, 'member')}</span></span><span class="muted">${esc(cityName(c.city))}</span></div></div></article>`;
@@ -961,7 +964,7 @@
   }
   function viewCrew(id) {
     const c = crewById(id); if (!c) return view404();
-    const joined = isJoined(c.id), isOwner = S.me && c.ownerId === S.me.id;
+    const joined = isJoined(c.id), requested = isRequested(c.id), approve = c.visibility === 'Members approve', isOwner = S.me && c.ownerId === S.me.id;
     const evs = c.events.map((x) => EV[x]).filter(Boolean);
     const related = CREWS.filter((x) => x.id !== c.id && x.status === 'published').sort((a, b) => (b.cat === c.cat) - (a.cat === c.cat)).slice(0, 3);
     const msgs = S.chat[c.id];
@@ -970,7 +973,7 @@
       chat = `<div class="box"><div class="row-wrap" style="justify-content:space-between;margin-bottom:12px"><b>Crew chat</b><span class="tag">Members only · numbers hidden</span></div><div class="chat" id="chatList">${msgs.map((m) => `<div class="msg${m.me ? ' me' : ''}"><small>${esc(m.name)}</small>${esc(m.text)}</div>`).join('') || '<p class="muted">No messages yet. Say hi.</p>'}</div>
         <form data-form="chat" data-crew="${c.id}" class="row-wrap" style="margin-top:12px;flex-wrap:nowrap" novalidate><label for="chatIn" class="sr">Message</label><input id="chatIn" name="text" class="field" placeholder="Write to the crew" maxlength="500" autocomplete="off"><button class="btn btn-primary btn-sm" type="submit">Send</button></form></div>`;
     } else {
-      chat = `<div class="box" style="text-align:center"><span style="display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;border:1px solid var(--line-2);margin-bottom:10px">${ic('lock')}</span><p class="h-sm">Members-only chat</p><p class="muted" style="margin:6px auto 14px;max-width:42ch;font-size:14px">Join the crew to read and post. The server checks membership on every message, not just this screen.</p><button class="btn btn-primary btn-sm" data-act="join" data-crew="${c.id}">Join to chat</button></div>`;
+      chat = `<div class="box" style="text-align:center"><span style="display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;border:1px solid var(--line-2);margin-bottom:10px">${ic('lock')}</span><p class="h-sm">Members-only chat</p><p class="muted empty-note">${requested ? 'Your request is with the crew’s founder. The chat opens here as soon as they let you in.' : `${approve ? 'Ask to join, and once the founder approves you can read and post.' : 'Join the crew to read and post.'} The server checks membership on every message, not just this screen.`}</p><button class="btn ${requested ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="${requested ? 'leave' : 'join'}" data-crew="${c.id}">${requested ? 'Withdraw request' : approve ? 'Ask to join' : 'Join to chat'}</button></div>`;
     }
     const hostsHtml = c.hosts.map((hid) => { const h = host(hid); return `<div class="row-wrap" style="flex-wrap:nowrap"><span class="avatar" style="background:${avatarBg(h.name)};cursor:default">${esc(initials(h.name))}</span><span><b style="font-size:14px">${esc(h.name)}</b><br>${vbadge(hid, true)}</span></div>`; }).join('') + (c.ownerName ? `<div class="row-wrap" style="flex-wrap:nowrap"><span class="avatar" style="background:${avatarBg(c.ownerName)};cursor:default">${esc(initials(c.ownerName))}</span><span><b style="font-size:14px">${esc(c.ownerName)}${isOwner ? ' (you)' : ''}</b><br><span class="muted" style="font-size:12.5px">Founder</span></span></div>` : '');
     return `<div class="wrap"><section class="dhero"><div class="art">${aura(c.cat, c.id + 'hero', c.word)}</div>
@@ -980,13 +983,18 @@
         ${c.status === 'pending' ? alertBox('warn', 'info', '<b>Submitted for review.</b> The trust team approves new crews before they appear in search. Until then only you can see this page.') : ''}
         <div class="dsec"><h2>About</h2><p>${esc(c.desc)}</p></div>
         <div class="dsec"><h2>Upcoming</h2>${evs.length ? `<div>${evs.map((e) => eventCard(e, 'list')).join('')}</div>` : `<p class="muted">No plans yet. ${isOwner ? (c.status === 'published' ? `<a class="link" href="/host/create?crew=${encodeURIComponent(c.id)}">Create the first one</a>.` : 'You can add one once the crew is approved.') : 'Join to hear when the first one is posted.'}</p>`}</div>
-        <div class="dsec"><h2>Chat</h2>${chat}</div>
+        ${canManageCrew(c) ? `<div class="dsec"><h2>Join requests</h2>${joinRequests(c)}</div>` : ''}<div class="dsec"><h2>Chat</h2>${chat}</div>
         <div class="dsec" style="border-bottom:0"><h2>Crew rules</h2><ul class="ticks">${(c.rules || []).map((r) => `<li>${ic('check')}${esc(r)}</li>`).join('')}</ul></div></div>
       <aside class="panel" aria-label="Membership"><div class="row-wrap" style="justify-content:space-between"><span class="num" style="font:700 34px/1 var(--f-sans);letter-spacing:-.04em">${c.members.toLocaleString('en-US')}</span>${faces(c.faces, 4)}</div><span class="muted" style="margin-top:-10px;font-size:13.5px">${c.members === 1 ? 'member' : 'members'}</span>
-        ${joined ? `${alertBox('ok', 'check', '<b>You’re in.</b> Meet your new weekend crew.')}<button class="btn btn-ghost btn-block" data-act="leave" data-crew="${c.id}">Leave crew</button>` : `<button class="btn btn-primary btn-block" data-act="join" data-crew="${c.id}">Join crew</button>`}
+        ${joined ? `${alertBox('ok', 'check', '<b>You’re in.</b> Meet your new weekend crew.')}<button class="btn btn-ghost btn-block" data-act="leave" data-crew="${c.id}">Leave crew</button>` : requested ? `${alertBox('info', 'info', '<b>Request sent.</b> The founder decides who joins this crew.')}<button class="btn btn-ghost btn-block" data-act="leave" data-crew="${c.id}">Withdraw request</button>` : `<button class="btn btn-primary btn-block" data-act="join" data-crew="${c.id}">${approve ? 'Ask to join' : 'Join crew'}</button>`}
         <div><p class="eyebrow" style="margin-bottom:12px">Hosts</p><div class="stack" style="gap:12px">${hostsHtml}</div></div>
         <button class="link" style="align-self:flex-start;font-size:13px" data-act="report-open" data-type="crew" data-id="${c.id}">Report this crew</button><div id="reportBox"></div></aside></div>
       <section class="section-tight" style="border-top:1px solid var(--line)"><h2 class="display h-md" style="margin-bottom:24px">Related <em>crews.</em></h2><div class="grid-cards">${related.map(crewCard).join('')}</div></section></div>`;
+  }
+  function joinRequests(c) {
+    const open = S.requests[c.id] || [];
+    if (!open.length) return '<p class="muted">Nobody is waiting. New requests show up here for you to approve or decline.</p>';
+    return `<ul class="req-list">${open.map((q) => `<li class="box"><span><b>${esc(q.name)}</b><br><span class="muted">Asked ${esc(dayLabel(q.createdAt))}, ${fTime.format(q.createdAt)}</span></span><span class="row-wrap"><button class="btn btn-primary btn-sm" data-act="req-decide" data-crew="${c.id}" data-id="${esc(q.id)}" data-d="approve" aria-label="Approve ${esc(q.name)}">Approve</button><button class="btn btn-ghost btn-sm" data-act="req-decide" data-crew="${c.id}" data-id="${esc(q.id)}" data-d="decline" aria-label="Decline ${esc(q.name)}">Decline</button></span></li>`).join('')}</ul>`;
   }
   function viewCrewNew() {
     if (!S.me) return gate('Sign in to start a crew', 'Crews are run by verified members, so people know who they’re meeting.', '/crews/new');
@@ -1035,9 +1043,19 @@
     if (S.me) return viewSignup();
     return `<div class="wrap page-top auth"><h1 class="display h-md">Welcome <em>back.</em></h1><p class="lede" style="margin-top:12px">${nextPath() ? 'Log in to continue.' : 'Log in to see your plans and crews.'}</p>
       <form class="box stack" style="margin-top:24px" data-form="login" novalidate>${field('li-email', 'Email', '<input id="li-email" class="field" type="email" name="email" autocomplete="email">')}${field('li-pass', 'Password', '<input id="li-pass" class="field" type="password" name="password" autocomplete="current-password">')}
-        <div id="li-err" aria-live="polite"></div><button class="btn btn-primary btn-block" type="submit">Log in</button><button type="button" class="btn btn-ghost btn-block" data-act="forgot">Forgot password?</button><div id="forgotMsg" aria-live="polite"></div>
+        <div id="li-err" aria-live="polite"></div><button class="btn btn-primary btn-block" type="submit">Log in</button><a class="btn btn-ghost btn-block" href="/reset">Forgot password?</a>
         ${['localhost', '127.0.0.1'].includes(location.hostname) ? `<p class="note">${ic('info')}Local demo accounts: demo@fomo.pk / demo12345 (member) and admin@fomo.pk / admin12345 (trust team).</p>` : ''}
         <p class="muted" style="text-align:center;margin:0;font-size:14px">New here? <a class="link" href="${esc(withNext('/signup', nextPath()))}">Create an account</a></p></form></div>`;
+  }
+
+  /** Two steps on one address: ask for a link, then (arriving from the link, /reset#token) choose a new password. */
+  function viewReset() {
+    if (location.hash.length > 1) {
+      return `<div class="wrap page-top auth"><p class="eyebrow">Step 2 of 2 · new password</p><h1 class="display h-md">Choose a new <em>password.</em></h1><p class="lede">This link works once. Changing the password signs you out everywhere else.</p>
+        <form class="box stack" data-form="reset" novalidate>${field('rs-pass', 'New password', '<input id="rs-pass" class="field" type="password" name="password" autocomplete="new-password">', '', 'At least 8 characters, including a number.')}<div id="rs-err" aria-live="polite"></div><button class="btn btn-primary btn-block" type="submit">Change password</button></form></div>`;
+    }
+    return `<div class="wrap page-top auth"><p class="eyebrow">Step 1 of 2 · find your account</p><h1 class="display h-md">Forgot your <em>password?</em></h1><p class="lede">Enter your email and we’ll make a one-time link that is valid for 30 minutes.</p>
+      <form class="box stack" data-form="forgot" novalidate>${field('fg-email', 'Email', `<input id="fg-email" class="field" type="email" name="email" autocomplete="email" value="${esc(S.me ? S.me.email : '')}">`)}<div id="fg-done" aria-live="polite"></div><button class="btn btn-primary btn-block" type="submit">Send reset link</button><a class="btn btn-ghost btn-block" href="/login">Back to log in</a></form></div>`;
   }
 
   /* ================= Views: checkout ================= */
@@ -1194,15 +1212,16 @@
   }
 
   /* ================= Views: hosting (every member can host) ================= */
-  function viewHost(tab) {
+  function viewHost(tab, sub) {
     if (!S.me) return gate('Sign in to host', 'Every fomo account can join plans and host them. Sign in, list your event, and guests pay you directly.', '/host' + (tab && tab !== 'overview' ? '/' + tab : ''));
     const tabs = [['overview', 'Overview'], ['events', 'My listings'], ['guests', 'Guests and payments'], ['create', 'List an event'], ['venue', 'List a venue']];
     const isAdmin = S.me.role === 'admin';
+    const editing = tab === 'edit' ? (S.hostEvents || []).find((e) => e.id === sub) : null;
     let body = '';
     if (tab === 'events') {
       const mine = S.hostEvents || [];
-      body = (mine.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Event</th><th>Date</th><th>Guests</th><th>Guests pay by</th><th>Status</th></tr></thead><tbody>${mine.map((e) => { const pct = e.cap ? Math.round(e.taken / e.cap * 100) : 0; return `<tr><td><b>${e.status === 'published' ? `<a href="/events/${e.id}" style="text-decoration:none">${esc(e.title)}</a>` : esc(e.title)}</b><br><span class="muted" style="font-size:12.5px">${e.free ? 'Free RSVP' : pkr(e.minPrice)} · ${esc(e.area)}</span></td><td class="num">${fDay.format(e.ts)}</td><td><div class="row-wrap" style="flex-wrap:nowrap;gap:10px"><div class="bar-mini" style="flex:1"><i style="width:${pct}%"></i></div><span class="num muted" style="font-size:12.5px">${e.taken}/${e.cap}</span></div></td><td>${e.free ? '<span class="muted">—</span>' : esc(e.payout ? e.payout.method : 'Missing')}</td><td>${statusTag(e.status)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty"><p class="display">No listings <em>yet.</em></p><p class="muted" style="margin:0">Your first event is one form away.</p><a class="btn btn-primary btn-sm" href="/host/create">List an event</a></div>') +
-        `<p class="note" style="margin-top:16px">${ic('info')}New listings are checked once by the fomo admin before they go public${isAdmin ? '' : ' (locally: log in as admin@fomo.pk to approve)'}.</p>`;
+      body = (mine.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Event</th><th>Date</th><th>Guests</th><th>Guests pay by</th><th>Status</th><th>Actions</th></tr></thead><tbody>${mine.map((e) => { const pct = e.cap ? Math.round(e.taken / e.cap * 100) : 0; return `<tr><td><b>${e.status === 'published' ? `<a href="/events/${e.id}" style="text-decoration:none">${esc(e.title)}</a>` : esc(e.title)}</b><br><span class="muted" style="font-size:12.5px">${e.free ? 'Free RSVP' : pkr(e.minPrice)} · ${esc(e.area)}</span></td><td class="num">${fDay.format(e.ts)}</td><td><div class="row-wrap" style="flex-wrap:nowrap;gap:10px"><div class="bar-mini" style="flex:1"><i style="width:${pct}%"></i></div><span class="num muted" style="font-size:12.5px">${e.taken}/${e.cap}</span></div></td><td>${e.free ? '<span class="muted">—</span>' : esc(e.payout ? e.payout.method : 'Missing')}</td><td>${statusTag(e.status)}</td><td><div class="row-wrap row-acts" id="ev-${esc(e.id)}">${e.ts > Date.now() ? `<a class="btn btn-ghost btn-sm" href="/host/edit/${encodeURIComponent(e.id)}" aria-label="Edit ${esc(e.title)}">Edit</a>` : ''}<button class="btn btn-ghost btn-sm" data-act="ev-ask" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.title)}">Remove</button></div></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty"><p class="display">No listings <em>yet.</em></p><p class="muted" style="margin:0">Your first event is one form away.</p><a class="btn btn-primary btn-sm" href="/host/create">List an event</a></div>') +
+        `<p class="note" style="margin-top:16px">${ic('info')}New listings, and edits to what guests read, are checked by the fomo admin before they go public${isAdmin ? '' : ' (locally: log in as admin@fomo.pk to approve)'}.</p>`;
     } else if (tab === 'guests') {
       const all = S.hostBookings || [];
       const groups = [['payment_sent', 'Check your account and confirm', 'These guests say they’ve paid. Confirm once you see the money.'], ['awaiting_payment', 'Reserved, not paid yet', 'Spots are held for 24 hours, then released automatically.'], ['confirmed', 'Confirmed', ''], ['closed', 'Cancelled, released or expired', '']];
@@ -1210,30 +1229,35 @@
       body = (isAdmin ? alertBox('info', 'shield', 'As the admin you also handle payments for the <b>sample listings</b>, which have no owner account. Members’ listings are handled by the members who posted them.') + '<div style="height:16px"></div>' : '') +
         (all.length ? groups.map(([g, title, sub]) => { const rows = all.filter((b) => inGroup(g, b)); if (!rows.length) return ''; return `<h2 class="h-sm" style="margin:26px 0 4px">${title} <span class="muted num">· ${rows.length}</span></h2>${sub ? `<p class="muted" style="margin:0 0 12px;font-size:13.5px">${sub}</p>` : '<div style="height:10px"></div>'}<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Guest</th><th>Plan</th><th class="num">Amount</th><th>Transaction</th><th>Action</th></tr></thead><tbody>${rows.map(guestRow).join('')}</tbody></table></div>`; }).join('')
           : '<div class="empty"><p class="display">No guests <em>yet.</em></p><p class="muted" style="margin:0">When someone reserves a spot on your listing, they show up here.</p><a class="btn btn-primary btn-sm" href="/host/create">List an event</a></div>');
-    } else if (tab === 'create') {
-      const areas = S.boot.areas[S.city] || S.boot.areas[(liveCities()[0] || {}).id] || [];
-      const myCrews = CREWS.filter((c) => c.ownerId === S.me.id && c.status === 'published'), forCrew = new URLSearchParams(location.search).get('crew');
-      body = `<div class="split2" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start"><form class="box form-grid" data-form="host-create" novalidate>
-        ${field('hc-title', 'Event title', '<input id="hc-title" class="field" name="title" maxlength="70" placeholder="Sunset Sketch Club">', 'full')}
-        ${field('hc-cat', 'Category', `<select id="hc-cat" class="field" name="cat">${S.boot.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>`)}
-        ${field('hc-city', 'City', `<select id="hc-city" class="field" name="city" data-act-change="hc-city">${cityOpts(S.city)}</select>`)}
-        ${field('hc-area', 'Area or sector', `<input id="hc-area" class="field" name="area" maxlength="40" placeholder="F-10 Markaz" list="hc-areas"><datalist id="hc-areas">${areas.map((a) => `<option value="${esc(a)}">`).join('')}</datalist>`)}
-        ${field('hc-place', 'Venue or meeting point', '<input id="hc-place" class="field" name="place" maxlength="80" placeholder="Studio Rang">')}
-        <div class="full pin-row"><input type="hidden" name="lat"><input type="hidden" name="lng"><button type="button" class="btn btn-ghost btn-sm" data-act="hc-pin">${ic('pin')}Pin exact location (I’m there now)</button><span class="muted" id="hc-pin-msg" style="font-size:13px">Optional. Without a pin, “near me” uses the area you typed.</span></div>
-        ${field('hc-date', 'Date', `<input id="hc-date" class="field" type="date" name="date" min="${ymd(dayStart(1))}">`)}
-        ${field('hc-time', 'Start time (PKT)', '<input id="hc-time" class="field" type="time" name="time" value="19:00">')}
-        ${field('hc-hours', 'Duration (hours)', '<input id="hc-hours" class="field num" type="number" name="hours" min="1" max="12" value="2">')}
-        ${field('hc-price', 'Price per person (PKR)', '<input id="hc-price" class="field num" type="number" name="price" min="0" step="50" value="0">', '', '0 makes it a free RSVP.')}
-        ${field('hc-cap', 'Capacity', '<input id="hc-cap" class="field num" type="number" name="cap" min="2" max="5000" value="30">')}
-        ${field('hc-age', 'Age limit', '<select id="hc-age" class="field" name="age"><option value="0">All ages</option><option value="16">16+</option><option value="18">18+ (ID checked)</option></select>')}
-        <fieldset class="full payfs is-hidden" id="hc-payfs"><legend>How guests pay you</legend><p class="muted" style="margin:0 0 12px;font-size:13.5px">fomo doesn’t take payments. Guests who reserve see these details, pay you directly, and send you the transaction ID. You confirm it. No fees.</p><div class="form-grid">${payoutFields('hc', S.me.payout)}
-          ${field('hc-refund', 'Your refund rule', '<select id="hc-refund" class="field" name="refund"><option value="full48">Full refund to 48h, 50% to 24h</option><option value="full24">Full refund to 24h</option></select>', 'full')}</div></fieldset>
+    } else if (tab === 'edit' && !editing) {
+      body = '<div class="empty"><p class="display">Listing <em>not found.</em></p><p class="muted">It may have been removed, or it belongs to another account.</p><a class="btn btn-primary btn-sm" href="/host/events">My listings</a></div>';
+    } else if (tab === 'create' || tab === 'edit') {
+      const d = editing || { title: '', cat: '', city: S.city, area: '', place: '', cap: 30, age: 0, minPrice: 0, desc: '', refund: 'full48', taken: 0 };
+      const locked = d.taken > 0 ? ' disabled' : ''; // people booked this time and price; the server enforces it too
+      const opt = (list, cur) => list.map(([v, l]) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${l}</option>`).join('');
+      const areas = S.boot.areas[d.city] || S.boot.areas[(liveCities()[0] || {}).id] || [];
+      const myCrews = CREWS.filter((c) => c.ownerId === S.me.id && c.status === 'published'), forCrew = editing ? d.crewId : new URLSearchParams(location.search).get('crew');
+      body = `${editing ? `<h2 class="h-sm">Edit “${esc(d.title)}”</h2>${locked ? alertBox('info', 'info', `<b>${plural(d.taken, 'spot')} booked.</b> The time, price and refund rule are fixed, because people agreed to them. Everything else can change.`) : ''}` : ''}<div class="split2 host-form"><form class="box form-grid" data-form="host-create"${editing ? ` data-edit="${esc(d.id)}"` : ''} novalidate>
+        ${field('hc-title', 'Event title', `<input id="hc-title" class="field" name="title" maxlength="70" placeholder="Sunset Sketch Club" value="${esc(d.title)}">`, 'full')}
+        ${field('hc-cat', 'Category', `<select id="hc-cat" class="field" name="cat">${opt(S.boot.categories.map((c) => [c.id, esc(c.name)]), d.cat)}</select>`)}
+        ${field('hc-city', 'City', `<select id="hc-city" class="field" name="city" data-act-change="hc-city">${cityOpts(d.city)}</select>`)}
+        ${field('hc-area', 'Area or sector', `<input id="hc-area" class="field" name="area" maxlength="40" placeholder="F-10 Markaz" list="hc-areas" value="${esc(d.area)}"><datalist id="hc-areas">${areas.map((a) => `<option value="${esc(a)}">`).join('')}</datalist>`)}
+        ${field('hc-place', 'Venue or meeting point', `<input id="hc-place" class="field" name="place" maxlength="80" placeholder="Studio Rang" value="${esc(d.place)}">`)}
+        <div class="full pin-row"><input type="hidden" name="lat" value="${d.pinned ? d.lat : ''}"><input type="hidden" name="lng" value="${d.pinned ? d.lng : ''}"><button type="button" class="btn btn-ghost btn-sm" data-act="hc-pin">${ic('pin')}Pin exact location (I’m there now)</button><span class="muted" id="hc-pin-msg" style="font-size:13px">${d.pinned ? 'An exact pin is saved. <button type="button" class="link" data-act="hc-unpin">Remove pin</button>' : 'Optional. Without a pin, “near me” uses the area you typed.'}</span></div>
+        ${field('hc-date', 'Date', `<input id="hc-date" class="field" type="date" name="date" min="${ymd(dayStart(1))}" value="${editing ? ymd(d.ts) : ''}"${locked}>`)}
+        ${field('hc-time', 'Start time (PKT)', `<input id="hc-time" class="field" type="time" name="time" value="${editing ? new Date(d.ts + PKT).toISOString().slice(11, 16) : '19:00'}"${locked}>`)}
+        ${field('hc-hours', 'Duration (hours)', `<input id="hc-hours" class="field num" type="number" name="hours" min="1" max="12" value="${editing ? (d.endTs - d.ts) / 3600e3 : 2}"${locked}>`)}
+        ${field('hc-price', 'Price per person (PKR)', `<input id="hc-price" class="field num" type="number" name="price" min="0" step="50" value="${d.minPrice}"${locked}>`, '', '0 makes it a free RSVP.')}
+        ${field('hc-cap', 'Capacity', `<input id="hc-cap" class="field num" type="number" name="cap" min="2" max="5000" value="${d.cap}">`)}
+        ${field('hc-age', 'Age limit', `<select id="hc-age" class="field" name="age">${opt([[0, 'All ages'], [16, '16+'], [18, '18+ (ID checked)']], d.age)}</select>`)}
+        <fieldset class="full payfs${d.minPrice > 0 ? '' : ' is-hidden'}" id="hc-payfs"><legend>How guests pay you</legend><p class="muted" style="margin:0 0 12px;font-size:13.5px">fomo doesn’t take payments. Guests who reserve see these details, pay you directly, and send you the transaction ID. You confirm it. No fees.</p><div class="form-grid">${payoutFields('hc', d.payout || S.me.payout)}
+          ${field('hc-refund', 'Your refund rule', `<select id="hc-refund" class="field" name="refund"${locked}>${opt([['full48', 'Full refund to 48h, 50% to 24h'], ['full24', 'Full refund to 24h']], d.refund)}</select>`, 'full')}</div></fieldset>
         ${myCrews.length ? field('hc-crew', 'Crew (optional)', `<select id="hc-crew" class="field" name="crewId"><option value="">Not for a crew</option>${myCrews.map((c) => `<option value="${esc(c.id)}"${c.id === forCrew ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`, 'full', 'The plan shows up on your crew’s page.') : ''}
-        ${field('hc-desc', 'Description', '<textarea id="hc-desc" class="field" name="desc" maxlength="600" placeholder="What happens, who it’s for, what to bring."></textarea>', 'full', 'At least 40 characters.')}
-        ${field('hc-permit', 'Venue licence or NOC', '<input id="hc-permit" class="field" type="file" name="permit" accept=".pdf,.jpg,.jpeg,.png">', 'full', 'Needed for Music & Nightlife, 18+ events and anything over 300 people. PDF, JPG or PNG under 2 MB. Stored privately; only the admin can see it.')}
+        ${field('hc-desc', 'Description', `<textarea id="hc-desc" class="field" name="desc" maxlength="600" placeholder="What happens, who it’s for, what to bring.">${esc(d.desc)}</textarea>`, 'full', 'At least 40 characters.')}
+        ${field('hc-permit', 'Venue licence or NOC', '<input id="hc-permit" class="field" type="file" name="permit" accept=".pdf,.jpg,.jpeg,.png">', 'full', (d.permitFile ? 'A permit is on file; upload only to replace it. ' : '') + 'Needed for Music & Nightlife, 18+ events and anything over 300 people. PDF, JPG or PNG under 2 MB. Stored privately; only the admin can see it.')}
         <label class="check full"><input type="checkbox" name="policy" id="hc-policy"> No alcohol, drugs, gambling or unlicensed night events. I have permission to use this venue.</label><div class="full" id="hc-policy-msg"></div>
-        <div class="full stack" style="gap:12px"><div id="hc-err" aria-live="polite"></div><div class="row-wrap"><button class="btn btn-primary" type="submit" id="hcBtn">Submit listing</button><span class="muted" style="font-size:13px">The admin checks it once, then it goes public.</span></div></div></form>
-        <div style="position:sticky;top:calc(var(--nav-h) + 20px)"><p class="eyebrow" style="margin-bottom:12px">Live preview</p><div id="hcPreview">${previewCard({})}</div></div></div>`;
+        <div class="full stack" style="gap:12px"><div id="hc-err" aria-live="polite"></div><div class="row-wrap"><button class="btn btn-primary" type="submit" id="hcBtn">${editing ? 'Save changes' : 'Submit listing'}</button>${editing ? '<a class="btn btn-ghost" href="/host/events">Cancel</a>' : ''}<span class="muted" style="font-size:13px">${editing ? 'If guests will read something new, the admin checks it again before it is public.' : 'The admin checks it once, then it goes public.'}</span></div></div></form>
+        <div style="position:sticky;top:calc(var(--nav-h) + 20px)"><p class="eyebrow" style="margin-bottom:12px">Live preview</p><div id="hcPreview">${previewCard(editing ? { ...d, date: ymd(d.ts), price: d.minPrice, time: new Date(d.ts + PKT).toISOString().slice(11, 16) } : {})}</div></div></div>`;
     } else if (tab === 'venue') {
       let cal = '';
       if (isAdmin && S.boot.venues.length) {
@@ -1261,7 +1285,7 @@
             <details${S.me.payout ? '' : ' open'}><summary class="link" style="cursor:pointer;font-size:14px">${S.me.payout ? 'Change details' : 'Add details'}</summary><div class="form-grid" style="margin-top:12px">${payoutFields('po', S.me.payout)}<div class="full" id="po-err" aria-live="polite"></div><div class="full"><button class="btn btn-ink btn-sm" type="submit">Save payment details</button></div></div></details></form></div>`;
     }
     return `<div class="wrap page-top"><div class="sec-head" style="margin-bottom:6px"><div><p class="eyebrow" style="margin-bottom:10px">Your hosting · same account you join plans with</p><h1 class="display h-xl">Host something.<br><em>Get paid directly.</em></h1></div><a class="btn btn-ghost" href="/account/bookings">Plans I’m going to</a></div>
-      <div class="tabs" role="tablist" data-glide="host" style="margin:24px 0 28px">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-act="go" data-to="/host${k === 'overview' ? '' : '/' + k}">${l}${k === 'guests' && S.hostOverview && S.hostOverview.toConfirm ? ` <span class="badge-n">${S.hostOverview.toConfirm}</span>` : ''}</button>`).join('')}</div><div style="padding-bottom:90px">${body}</div></div>`;
+      <div class="tabs" role="tablist" data-glide="host" style="margin:24px 0 28px">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${tab === k || (tab === 'edit' && k === 'events')}" data-act="go" data-to="/host${k === 'overview' ? '' : '/' + k}">${l}${k === 'guests' && S.hostOverview && S.hostOverview.toConfirm ? ` <span class="badge-n">${S.hostOverview.toConfirm}</span>` : ''}</button>`).join('')}</div><div style="padding-bottom:90px">${body}</div></div>`;
   }
   function guestRow(b) {
     const g = b.guest || { name: 'Former member', phone: '', email: '' };
@@ -1275,7 +1299,7 @@
       <td>${b.payment ? `<span class="mono">${esc(b.payment.txnId)}</span>${b.payment.from ? `<br><span class="muted" style="font-size:12px">from ${esc(b.payment.from)}</span>` : ''}` : b.payBy ? `<span class="muted" style="font-size:12.5px">Due by ${esc(dayLabel(b.payBy))} ${fTime.format(b.payBy)}</span>` : '<span class="muted">—</span>'}</td>
       <td><div class="row-wrap" style="gap:6px">${actions}</div></td></tr>`;
   }
-  const STATUS_TAG = { published: ['tag-green', 'Live'], pending: ['tag-warn', 'In review'], rejected: ['tag-red', 'Changes requested'], approved: ['tag-green', 'Approved'], open: ['tag-warn', 'Open'], resolved: ['tag-green', 'Resolved'], dismissed: ['tag', 'Dismissed'], confirmed: ['tag-green', 'Confirmed'], cancelled: ['tag-red', 'Cancelled by guest'], declined: ['tag-red', 'Released'], expired: ['tag', 'Expired unpaid'] };
+  const STATUS_TAG = { published: ['tag-green', 'Live'], pending: ['tag-warn', 'In review'], rejected: ['tag-red', 'Changes requested'], approved: ['tag-green', 'Approved'], open: ['tag-warn', 'Open'], resolved: ['tag-green', 'Resolved'], dismissed: ['tag', 'Dismissed'], confirmed: ['tag-green', 'Confirmed'], cancelled: ['tag-red', 'Cancelled'], declined: ['tag-red', 'Released'], expired: ['tag', 'Expired unpaid'] };
   const statusTag = (s) => { const [c, l] = STATUS_TAG[s] || ['tag', s]; return `<span class="tag ${c}">${esc(l)}</span>`; };
   function previewCard(d) {
     const cat = d.cat || 'art', price = +d.price || 0;
@@ -1334,12 +1358,12 @@
     if (a === 'venues') return b ? { name: 'venue', id: b, group: 'venues' } : { name: 'venues', group: 'venues' };
     if (a === 'crews') return b === 'new' ? { name: 'crew-new', group: 'crews' } : b ? { name: 'crew', id: b, group: 'crews' } : { name: 'crews', group: 'crews' };
     if (a === 'account') return { name: 'account', id: b || 'profile', group: 'account' };
-    if (a === 'host') return { name: 'host', id: b || 'overview', group: 'host' };
-    if (['checkout', 'login', 'signup', 'admin', 'help'].includes(a)) return { name: a, group: a };
+    if (a === 'host') return { name: 'host', id: b || 'overview', sub: seg[2] || null, group: 'host' };
+    if (['checkout', 'login', 'signup', 'reset', 'admin', 'help'].includes(a)) return { name: a, group: a };
     if (a === 'safety') return { name: 'safety', id: b, group: 'safety' };
     return { name: '404', group: '404' };
   }
-  const TITLES = { discover: 'Explore', events: 'Events', venues: 'Venues', crews: 'Crews', checkout: 'Checkout', login: 'Log in', signup: 'Create account', host: 'Your hosting', admin: 'Admin console', safety: 'Safety', help: 'Help', account: 'Your account', 'crew-new': 'Start a crew', '404': 'Not found' };
+  const TITLES = { discover: 'Explore', events: 'Events', venues: 'Venues', crews: 'Crews', checkout: 'Checkout', login: 'Log in', reset: 'Reset your password', signup: 'Create account', host: 'Your hosting', admin: 'Admin console', safety: 'Safety', help: 'Help', account: 'Your account', 'crew-new': 'Start a crew', '404': 'Not found' };
 
   async function ensure(r) {
     const jobs = [];
@@ -1350,8 +1374,9 @@
     if (S.me) {
       if (r.name === 'account') jobs.push(API.get('/api/me/bookings').then((d) => { S.bookings = d.bookings; }));
       if (r.name === 'host') jobs.push(API.get('/api/host/overview').then((d) => { S.hostOverview = d; }));
-      if (r.name === 'host' && (r.id === 'overview' || r.id === 'events')) jobs.push(API.get('/api/host/events').then((d) => { S.hostEvents = d.events; }));
+      if (r.name === 'host' && ['overview', 'events', 'edit'].includes(r.id)) jobs.push(API.get('/api/host/events').then((d) => { S.hostEvents = d.events; }));
       if (r.name === 'host' && r.id === 'guests') jobs.push(API.get('/api/host/bookings').then((d) => { S.hostBookings = d.bookings; }));
+      if (r.name === 'crew' && canManageCrew(crewById(r.id))) jobs.push(API.get(`/api/crews/${encodeURIComponent(r.id)}/requests`).then((d) => { S.requests[r.id] = d.requests; }));
       if (r.name === 'crew' && isJoined(r.id)) jobs.push(API.get(`/api/crews/${encodeURIComponent(r.id)}/messages`).then((d) => { S.chat[r.id] = d.messages; }).catch(() => { S.chat[r.id] = null; }));
       if (r.name === 'admin') { S.adminErr = null; jobs.push(API.get('/api/admin/queue').then((d) => { S.adminQ = d; }).catch((e) => { if (e.status === 403 || e.status === 401) S.adminErr = e; else throw e; })); }
     }
@@ -1390,8 +1415,9 @@
       case 'checkout': html = viewCheckout(); break;
       case 'login': html = viewLogin(); break;
       case 'signup': html = viewSignup(); break;
+      case 'reset': html = viewReset(); break;
       case 'account': html = viewAccount(r.id); break;
-      case 'host': html = viewHost(r.id); break;
+      case 'host': html = viewHost(r.id, r.sub); break;
       case 'admin': html = viewAdmin(); break;
       case 'safety': html = viewSafety(); break;
       case 'help': html = viewHelp(); break;
@@ -1429,7 +1455,7 @@
   }
   window.addEventListener('popstate', () => {
     const now = location.pathname + location.search;
-    if (now === lastPath) return; // only the #fragment changed
+    if (now === lastPath && location.pathname !== '/reset') return; // only the #fragment changed
     lastPath = now; render({ focus: true });
   });
   function onScroll() { const n = $('#nav'); if (n) n.classList.toggle('solid', window.scrollY > 10); }
@@ -1627,8 +1653,12 @@
       if (!requireSession('/crews/' + id)) return;
       try {
         const d = await API.post(`/api/crews/${encodeURIComponent(id)}/join`);
-        if (!S.me.joined.includes(id)) S.me.joined.push(id);
         Object.assign(crewById(id), d.crew);
+        if (d.requested) {
+          if (!S.me.requested.includes(id)) S.me.requested.push(id);
+          toast('Request sent. You’re in once the founder approves.', 'users'); render({ scroll: false }); return;
+        }
+        if (!S.me.joined.includes(id)) S.me.joined.push(id);
         toast('You’re in. Meet your new weekend crew.', 'users');
         if (S.route.name === 'crew') { S.chat[id] = (await API.get(`/api/crews/${encodeURIComponent(id)}/messages`)).messages; }
         render({ scroll: false });
@@ -1638,9 +1668,20 @@
       const id = el.dataset.crew;
       try {
         const d = await API.post(`/api/crews/${encodeURIComponent(id)}/leave`);
-        S.me.joined = S.me.joined.filter((x) => x !== id); Object.assign(crewById(id), d.crew); delete S.chat[id];
-        toast('You left the crew', 'logout'); render({ scroll: false });
+        const asked = isRequested(id);
+        S.me.joined = S.me.joined.filter((x) => x !== id); S.me.requested = S.me.requested.filter((x) => x !== id); Object.assign(crewById(id), d.crew); delete S.chat[id];
+        toast(asked ? 'Request withdrawn' : 'You left the crew', 'logout'); render({ scroll: false });
       } catch (err) { toastErr(err); }
+    },
+    'req-decide': async (el) => {
+      const id = el.dataset.crew;
+      await busy(el, async () => {
+        try {
+          const d = await API.post(`/api/crews/${encodeURIComponent(id)}/requests/${encodeURIComponent(el.dataset.id)}`, { decision: el.dataset.d });
+          Object.assign(crewById(id), d.crew); toast(d.decision === 'approve' ? 'They’re in the crew now' : 'Request declined', 'users');
+        } catch (err) { toastErr(err); }
+        render({ scroll: false });
+      }, '…');
     },
     'msg-venue': (el) => {
       if (!requireSession('/venues/' + el.dataset.v)) return;
@@ -1656,12 +1697,21 @@
       S.checkout = null; S.hold = null; toast('Checkout cancelled. Nothing was charged.', 'x'); nav(to);
     },
     'otp-back': () => { S.otp = null; render(); },
-    forgot: async () => {
-      const email = ($('#li-email') || {}).value || '';
-      try { const d = await API.post('/api/auth/forgot', { email }); $('#forgotMsg').innerHTML = alertBox('info', 'info', esc(d.message)); } catch (err) { toastErr(err); }
-    },
     logout: async () => { closeMenu(); try { await API.post('/api/auth/logout'); } catch (e) { /* signed out anyway */ } S.me = null; S.bookings = null; S.chat = {}; await refreshBoot().catch(() => {}); toast('Signed out', 'logout'); nav('/'); },
     go: (el) => nav(el.dataset.to),
+    'ev-ask': (el) => {
+      const e = S.hostEvents.find((x) => x.id === el.dataset.id), row = $('#ev-' + CSS.escape(e.id));
+      row.innerHTML = `<div class="stack confirm-box"><span>${e.taken && e.ts > Date.now() ? `<b>${plural(e.taken, 'spot')} booked.</b> Those bookings are cancelled, and you return any money you received.` : 'Takes the listing down for good.'}</span><div class="row-wrap"><button class="btn btn-sm btn-danger hold" data-act="ev-yes" data-id="${esc(e.id)}" data-hold="1000" aria-label="Press and hold to remove ${esc(e.title)}">Hold to remove</button><button class="btn btn-ghost btn-sm" data-act="cx-no">Keep it</button></div></div>`;
+      $('button', row).focus();
+    },
+    'ev-yes': async (el) => {
+      await busy(el, async () => {
+        try {
+          const d = await API.del('/api/host/events/' + encodeURIComponent(el.dataset.id));
+          await refreshBoot(); toast(d.cancelled ? `Listing removed, ${plural(d.cancelled, 'booking')} cancelled` : 'Listing removed', 'trash'); render({ scroll: false });
+        } catch (err) { toastErr(err); }
+      }, 'Removing…');
+    },
     'del-ask': () => { $('#delZone').innerHTML = alertBox('err', 'alert', `This permanently deletes your fomo account. It can’t be undone. <span id="holdHint">Press and hold the button to confirm. Let go early and nothing happens.</span><div class="row-wrap" style="margin-top:12px"><button class="btn btn-sm btn-danger hold" data-act="del-yes" data-hold="1400" aria-describedby="holdHint">Hold to delete</button><button class="btn btn-ghost btn-sm" data-act="del-no">Keep it</button></div>`); },
     'del-no': () => render({ scroll: false }),
     'del-yes': async (el) => { await busy(el, async () => { try { await API.del('/api/me'); S.me = null; S.bookings = null; await refreshBoot(); toast('Your account was deleted', 'trash'); nav('/'); } catch (err) { toastErr(err); } }, 'Deleting…'); },
@@ -1709,7 +1759,7 @@
     if (href.startsWith('/api/')) return;
     e.preventDefault();
     if ($('#layer').innerHTML) closeLayer();
-    if (href === location.pathname + location.search) { render({ scroll: true }); return; }
+    if (href === location.pathname + location.search && !location.hash) { render({ scroll: true }); return; }
     nav(href);
   });
   document.addEventListener('keydown', (e) => {
@@ -1799,6 +1849,14 @@
         toast(`Welcome back, ${S.me.name.split(' ')[0]}`, 'check');
         nav(nextPath() || '/account'); return;
       }
+      if (kind === 'forgot') {
+        const d = await busy(btn, () => API.post('/api/auth/forgot', { email: F(f, 'email').value }), 'Sending…');
+        $('#fg-done').innerHTML = alertBox('info', 'info', esc(d.message)); return;
+      }
+      if (kind === 'reset') {
+        const d = await busy(btn, () => API.post('/api/auth/reset', { token: location.hash.slice(1), password: F(f, 'password').value }), 'Saving…');
+        await refreshBoot().catch(() => {}); toast(d.message, 'check'); nav('/login', { replace: true }); return;
+      }
       if (kind === 'crew-new') {
         const body = { name: F(f, 'name').value, desc: F(f, 'desc').value, cat: F(f, 'cat').value, city: F(f, 'city').value, visibility: F(f, 'visibility').value, first: F(f, 'first').value, rules: F(f, 'rules').value.split('\n'), policy: F(f, 'policy').checked };
         const d = await busy(btn, () => API.post('/api/crews', body), 'Submitting…');
@@ -1870,12 +1928,14 @@
         if (F(f, 'crewId') && F(f, 'crewId').value) body.crewId = F(f, 'crewId').value;
         if (F(f, 'lat').value && F(f, 'lng').value) { body.lat = +F(f, 'lat').value; body.lng = +F(f, 'lng').value; }
         if (file) body.permit = { name: file.name, type: file.type, dataBase64: await readFile(file) };
-        await busy(btn, () => API.post('/api/host/events', body), 'Submitting…');
-        if (body.payout) S.me.payout = body.payout;
-        toast('Submitted. It goes public once the admin checks it.', 'check'); nav('/host/events'); return;
+        const editId = f.dataset.edit;
+        const d = await busy(btn, () => (editId ? API.put('/api/host/events/' + encodeURIComponent(editId), body) : API.post('/api/host/events', body)), editId ? 'Saving…' : 'Submitting…');
+        if (editId) await refreshBoot().catch(() => {}); else if (body.payout) S.me.payout = body.payout;
+        toast(!editId ? 'Submitted. It goes public once the admin checks it.' : d.needsReview ? 'Saved. The admin checks it again before it is public.' : 'Saved. Your listing is up to date.', 'check'); nav('/host/events'); return;
       }
     } catch (err) {
       if (err.code === 'invalid_input' && applyFieldErrors(f, err)) return;
+      if (kind === 'reset' && err.status === 410) { $('#rs-err').innerHTML = `<div class="ferr">${ic('alert')}${esc(err.message)}</div><a class="link" href="/reset">Get a new link</a>`; return; }
       if (kind === 'login' && err.status === 401) { $('#li-err').innerHTML = `<div class="ferr">${ic('alert')}${esc(err.message)}</div>`; return; }
       toastErr(err);
     }
