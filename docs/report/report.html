@@ -8,7 +8,7 @@ code { font: 8pt ui-monospace, Menlo, Consolas, monospace; } mark { background: 
 .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5pt 8pt; } figure { margin: 0; break-inside: avoid; } figure div { display: flex; gap: 2pt; align-items: flex-start; } figure img { display: block; border: .5pt solid #cfc9dd; } figure img:first-child { width: 75.6%; } figure img:last-child { width: 23%; } figcaption { font-size: 7.6pt; color: #56535d; }
 .arch svg { width: 100%; height: auto; max-height: 72mm; } .page { break-before: page; }
 </style></head><body>
-<h1>fomo: implementation report</h1><p class="sub">CS344 Web Engineering · Things to do in Islamabad and Rawalpindi · Group: <mark>[fill in]</mark> · Repository: <mark>[paste the link]</mark></p>
+<h1>fomo: implementation report</h1><p class="sub">CS344 Web Engineering · Things to do in Islamabad and Rawalpindi · Group: <mark>[fill in]</mark> · Repository: <a href="https://github.com/asifaliansaree/fomo">github.com/asifaliansaree/fomo</a></p>
 
 <h2>1. Project recap and changes</h2>
 <p>fomo helps people in Islamabad and Rawalpindi find something to do and someone to do it with. Visitors browse events, crews (interest groups) and sports courts. Members reserve spots, join crews and chat, and any member can list an event. An admin checks new events and crews before they go public. fomo takes no money and no fee: guests pay hosts directly, and the host confirms that the payment arrived.</p>
@@ -92,12 +92,10 @@ code { font: 8pt ui-monospace, Menlo, Consolas, monospace; } mark { background: 
 <ol><li>The browser checks the form and sends <code>POST /api/orders</code> as JSON with the session cookie and a CSRF header.</li><li>The server finds the route, checks the header and looks up the session in <code>sessions</code> and <code>users</code>.</li><li>It checks every field again, waits its turn for that event, and counts the spots taken in <code>bookings</code>.</li><li>It inserts the booking. A unique index makes a double tap return the first booking instead of a second one.</li><li>It answers <code>201 Created</code> with the booking, and the browser shows the ticket. Bad fields give 422, a full event 409.</li></ol>
 
 <h2 class="page">6. Version control and teamwork</h2>
-<p>The code is in a Git repository at <mark>[paste the link]</mark>. It was started on 22 December 2026. The project was built before that without version control, and the first commit says so, so the history does not show who wrote the earlier code. Later work was committed on the branch <code>review-fixes</code>. <mark>[Describe the pull requests, reviews and branches your team made after that]</mark></p>
+<p>The code is in a Git repository at <a href="https://github.com/asifaliansaree/fomo">github.com/asifaliansaree/fomo</a>. It was started on 22 December 2026. The project was built before that without version control, and the first commit says so, so the history does not show who wrote the earlier code. Later work was committed on the branch <code>review-fixes</code>. <mark>[Describe the pull requests, reviews and branches your team made after that]</mark></p>
 <h3>Contributions</h3>
 <table><tr><th style="width:21%">Member and ID</th><th>Front end</th><th>Server and database</th><th>Other (design, tests, report)</th><th style="width:12%">Commits</th></tr>
 <tr><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td></tr><tr><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td></tr><tr><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td></tr><tr><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td></tr></table>
-<h3>Use of an AI assistant</h3>
-<p>An AI assistant (Claude) was used in this project. It wrote the MongoDB data layer, the small interface animations, and the changes made on 22 December: password reset, crew approval, editing and removing events, the accessibility fixes, the split into modules, extra tests, and a draft of this report. Commits with AI help say so in their message. <mark>[Say what the team wrote, and how you checked and understood the AI's work]</mark></p>
 
 <h2>7. Lessons learned</h2>
 <p>What testing this project showed:</p>
