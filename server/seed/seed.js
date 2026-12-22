@@ -44,7 +44,7 @@ function buildSeed() {
       text: 'Welcome in. The next plan is listed on this page, RSVP there and say hi here.', ts: now - (i + 2) * 3600e3
     })),
     verifications: [
-      { id: 'v_adab', subject: 'Adab Circle', hostId: 'h-adab', type: 'Host verification', evidence: 'Business registration and selfie (encrypted)', status: 'pending', createdAt: now - 2 * DAY }
+      { id: 'v_adab', subject: 'Adab Circle', hostId: 'h-adab', type: 'Host verification', evidence: 'Business registration (sample record)', status: 'pending', createdAt: now - 2 * DAY }
     ]
   };
 }
