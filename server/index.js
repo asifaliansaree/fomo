@@ -12,7 +12,9 @@ const MONGODB_DB = process.env.MONGODB_DB || DEFAULT_DB;
 const shownUri = MONGODB_URI.replace(/\/\/[^@/]*@/, '//***@');
 
 async function main() {
-  const app = await createApp({ mongoUri: MONGODB_URI, dbName: MONGODB_DB, importFile: path.join(__dirname, 'data', 'db.json') });
+  // The old JSON file may hold development accounts, so a production database never starts from it.
+  const importFile = process.env.NODE_ENV === 'production' ? undefined : path.join(__dirname, 'data', 'db.json');
+  const app = await createApp({ mongoUri: MONGODB_URI, dbName: MONGODB_DB, importFile });
   const server = http.createServer((req, res) => {
     app.handle(req, res).catch((err) => {
       console.error(err);
@@ -44,11 +46,13 @@ async function main() {
     if (app.origin === 'imported') console.log('                      first run: your data from server/data/db.json was copied into MongoDB');
     if (app.origin === 'seeded') console.log('                      first run: the database was empty, so starting content was added');
     console.log('');
-    console.log('  Demo logins (local only):');
-    console.log('    member       demo@fomo.pk  / demo12345');
-    console.log('    trust team   admin@fomo.pk / admin12345');
-    console.log('');
-    console.log('  Sign-up codes are printed here, standing in for SMS.');
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('  Demo logins (local only):');
+      console.log('    member       demo@fomo.pk  / demo12345');
+      console.log('    trust team   admin@fomo.pk / admin12345');
+      console.log('');
+    }
+    console.log('  Sign-up codes and password reset links are printed here, standing in for SMS and email.');
     console.log('  Press Ctrl+C to stop.');
     console.log('');
   });
@@ -56,7 +60,7 @@ async function main() {
 
 main().catch((err) => {
   if (/ServerSelection|NetworkError/.test(err.name || '')) {
-    console.error(`\n  Can’t reach MongoDB at ${shownUri}.\n  Start MongoDB Community Server, then run npm start again:\n\n    brew services start mongodb-community\n\n  (${err.message})\n`);
+    console.error(`\n  Can’t reach MongoDB at ${shownUri}.\n  Start MongoDB Community Server, then run npm start again:\n\n    macOS (Homebrew)   brew services start mongodb-community\n    Windows (admin)    net start MongoDB\n    Linux              sudo systemctl start mongod\n\n  (${err.message})\n`);
   } else console.error(err);
   process.exit(1);
 });

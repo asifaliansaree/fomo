@@ -15,6 +15,13 @@ module.exports = function register({ route }) {
   /** Joining twice is harmless: the unique (crew, member) pair just stays as it is. */
   const join = (db, crewId, userId, role) => db.memberships.change({ crewId, userId }, { $setOnInsert: { crewId, userId, role, createdAt: Date.now() } }, { upsert: true });
 
+  /** The founder decides who gets in. Sample crews have no owner account, so the admin acts for them. */
+  async function managedCrew(db, id, user) {
+    const c = await findCrew(db, id, user);
+    if (c.ownerId ? c.ownerId !== user.id : user.role !== 'admin') throw new HttpError(403, 'forbidden', 'Only the crew’s founder can see join requests.');
+    return c;
+  }
+
   route('POST', '/api/crews', async ({ body, user, db }) => {
     const c = new Checker(body);
     const [cats, cities] = await Promise.all([db.categories.list(), db.cities.list({ live: true })]);
@@ -40,14 +47,37 @@ module.exports = function register({ route }) {
 
   route('POST', '/api/crews/:id/join', async ({ params, user, db }) => {
     const c = await findCrew(db, params.id, user);
+    if (c.visibility === 'Members approve' && c.ownerId !== user.id && !(await db.memberships.has({ crewId: c.id, userId: user.id }))) {
+      // A request is not a membership: it opens nothing until the founder approves it.
+      await db.joinRequests.change({ crewId: c.id, userId: user.id }, { $setOnInsert: { id: randomId('jr'), crewId: c.id, userId: user.id, name: user.name, createdAt: Date.now() } }, { upsert: true });
+      return { crew: await crewView(db, c), joined: false, requested: true };
+    }
     await join(db, c.id, user.id, 'member');
-    return { crew: await crewView(db, c), joined: true };
+    return { crew: await crewView(db, c), joined: true, requested: false };
+  }, { auth: true });
+
+  route('GET', '/api/crews/:id/requests', async ({ params, user, db }) => {
+    const c = await managedCrew(db, params.id, user);
+    const open = await db.joinRequests.list({ crewId: c.id }, { sort: { createdAt: 1 } });
+    return { requests: open.map((r) => ({ id: r.id, name: r.name, createdAt: r.createdAt })) };
+  }, { auth: true });
+
+  route('POST', '/api/crews/:id/requests/:requestId', async ({ params, body, user, db }) => {
+    const c = await managedCrew(db, params.id, user);
+    const ch = new Checker(body);
+    const decision = ch.oneOf('decision', ['approve', 'decline'], { label: 'decision' });
+    ch.done();
+    const r = await db.joinRequests.get({ id: params.requestId, crewId: c.id });
+    // Whoever removes the request acts on it, so two quick taps can't both count.
+    if (!r || !(await db.joinRequests.remove({ id: r.id })).deletedCount) throw new HttpError(404, 'not_found', 'That request was withdrawn or already answered.');
+    if (decision === 'approve') await join(db, c.id, r.userId, 'member');
+    return { crew: await crewView(db, c), decision };
   }, { auth: true });
 
   route('POST', '/api/crews/:id/leave', async ({ params, user, db }) => {
     const c = await findCrew(db, params.id, user);
-    await db.memberships.remove({ crewId: c.id, userId: user.id });
-    return { crew: await crewView(db, c), joined: false };
+    await Promise.all([db.memberships.remove({ crewId: c.id, userId: user.id }), db.joinRequests.remove({ crewId: c.id, userId: user.id })]);
+    return { crew: await crewView(db, c), joined: false, requested: false };
   }, { auth: true });
 
   /** Members-only: checked here on the server, not just hidden in the page. */
