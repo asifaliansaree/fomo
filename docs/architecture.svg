@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" font-family="Helvetica Neue, Arial, sans-serif" role="img" aria-label="Architecture: the browser app talks to the Node.js server over HTTP, the server talks to MongoDB, and outside services are Google Fonts, the SMS and email stand-in, and the host's own payment account.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0E0E11"/></marker></defs>
+<style>.b{fill:#fff;stroke:#0E0E11;stroke-width:1.5}.i{fill:#ECE8FF;stroke:#5B3DF5}.x{fill:#F5F3EF;stroke:#67646E;stroke-dasharray:5 4}.h{font-size:16px;font-weight:700}.t{font-size:12.5px;fill:#2A2830}.l{stroke:#0E0E11;stroke-width:1.6;fill:none}.d{stroke-dasharray:5 4;stroke:#67646E}</style>
+<rect class="b" x="20" y="30" width="240" height="250" rx="14"/><text class="h" x="38" y="58">Client: browser</text>
+<rect class="i" x="38" y="74" width="204" height="40" rx="8"/><text class="t" x="50" y="99">index.html, CSS (one page)</text>
+<rect class="i" x="38" y="122" width="204" height="40" rx="8"/><text class="t" x="50" y="147">router.js → views/</text>
+<rect class="i" x="38" y="170" width="204" height="40" rx="8"/><text class="t" x="50" y="195">actions.js, forms.js</text>
+<rect class="i" x="38" y="218" width="204" height="40" rx="8"/><text class="t" x="50" y="243">core/api.js (every request)</text>
+<rect class="b" x="380" y="30" width="270" height="250" rx="14"/><text class="h" x="398" y="58">Server: Node.js</text>
+<rect class="i" x="398" y="74" width="234" height="40" rx="8"/><text class="t" x="410" y="99">app.js: routes, CSRF, session, role</text>
+<rect class="i" x="398" y="122" width="234" height="40" rx="8"/><text class="t" x="410" y="147">routes/: auth, bookings, crews, host…</text>
+<rect class="i" x="398" y="170" width="234" height="40" rx="8"/><text class="t" x="410" y="195">lib/validate.js, lib/domain.js (rules)</text>
+<rect class="i" x="398" y="218" width="234" height="40" rx="8"/><text class="t" x="410" y="243">lib/db.js (official mongodb driver)</text>
+<rect class="b" x="770" y="30" width="170" height="250" rx="14"/><text class="h" x="788" y="58">MongoDB</text>
+<text class="t" x="788" y="86">database “fomo”</text><text class="t" x="788" y="112">users, sessions</text><text class="t" x="788" y="132">events, venues</text><text class="t" x="788" y="152">crews, memberships</text><text class="t" x="788" y="172">messages, reviews</text><text class="t" x="788" y="192">holds, bookings</text><text class="t" x="788" y="222">unique indexes stop</text><text class="t" x="788" y="240">double bookings</text>
+<path class="l" d="M262 130H378" marker-end="url(#a)"/><text class="t" x="272" y="122">HTTP + JSON</text><path class="l" d="M378 200H262" marker-end="url(#a)"/><text class="t" x="272" y="218">status + JSON</text>
+<path class="l" d="M652 130H768" marker-end="url(#a)"/><text class="t" x="664" y="122">find, update</text><path class="l" d="M768 200H652" marker-end="url(#a)"/><text class="t" x="664" y="218">documents</text>
+<rect class="x" x="20" y="340" width="240" height="66" rx="12"/><text class="h" x="38" y="366" font-size="14">Google Fonts</text><text class="t" x="38" y="388">typefaces; system fonts if offline</text>
+<rect class="x" x="380" y="340" width="270" height="66" rx="12"/><text class="h" x="398" y="366">SMS and email</text><text class="t" x="398" y="388">not connected: printed in the terminal</text>
+<rect class="x" x="700" y="340" width="240" height="66" rx="12"/><text class="h" x="718" y="366">JazzCash, bank…</text><text class="t" x="718" y="388">guest pays host outside fomo</text>
+<path class="l d" d="M140 282V338" marker-end="url(#a)"/><path class="l d" d="M515 282V338" marker-end="url(#a)"/>
+</svg>

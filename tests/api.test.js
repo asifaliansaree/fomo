@@ -11,15 +11,18 @@ const path = require('path');
 const { createApp } = require('../server/app');
 const { Store, DEFAULT_URI } = require('../server/lib/db');
 const { prepare } = require('../server/seed/seed');
+const { ymd } = require('../server/lib/time');
 
 let server, base, app, tmp;
+const outbox = []; // what would have been texted or emailed
 const mongoUri = process.env.MONGODB_URI || DEFAULT_URI;
 const dbName = `fomo_test_${process.pid}_${Date.now().toString(36)}`;
 
 before(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fomo-test-'));
   process.env.NODE_ENV = 'test';
-  app = await createApp({ mongoUri, dbName, uploadsDir: path.join(tmp, 'uploads') });
+  const notify = { siteUrl: 'http://fomo.test', sms: (to, message) => outbox.push({ to, message }), email: (to, message) => outbox.push({ to, message }) };
+  app = await createApp({ mongoUri, dbName, notify, uploadsDir: path.join(tmp, 'uploads') });
   server = http.createServer((req, res) => app.handle(req, res));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -361,4 +364,154 @@ test('an old JSON data file is imported once, keeping accounts, crews and bookin
     assert.equal((await store.db.hosts.get({ id: 'h1' })).rating, undefined);
     assert.equal(await store.db.memberships.count({ crewId: 'c1' }), 1);
   } finally { await store.drop(); await store.close(); }
+});
+
+/** A listing form that passes validation, for `days` from now at 19:00. */
+const eventForm = (over = {}, days = 6) => ({
+  title: 'Rooftop Chess Evening', cat: 'community', city: 'islamabad', area: 'F-7', place: 'Chai Rooftop', date: ymd(Date.now() + days * 864e5), time: '19:00', hours: 2,
+  price: 0, cap: 10, age: 0, refund: 'free', desc: 'Friendly chess for every level. Boards are provided, just bring yourself.', policy: true, ...over
+});
+const crewForm = (name, visibility) => ({ name, desc: 'We meet every week and look after each other on the way there.', cat: 'outdoors', city: 'islamabad', visibility, rules: ['Be kind'], first: '', policy: true });
+async function adminClient() {
+  const staff = client();
+  assert.equal((await staff('POST', '/api/auth/login', { email: 'admin@fomo.pk', password: 'admin12345' })).status, 200);
+  return staff;
+}
+const book = (call, e, key, qty = 1) => call('POST', '/api/orders', { idempotencyKey: key, type: 'event', eventId: e.id, tierId: 'general', qty, name: 'Test User', phone: '03123456789', email: 'x@test.pk' });
+
+test('a crew where members approve: a stranger waits, and cannot read the chat until let in', async () => {
+  const founder = client(); const stranger = client(); const other = client(); const staff = await adminClient();
+  await signUp(founder, 'founder@test.pk'); await signUp(stranger, 'stranger@test.pk'); await signUp(other, 'other@test.pk');
+  const crew = (await founder('POST', '/api/crews', crewForm('Quiet Hikers', 'Members approve'))).data.crew;
+  await staff('POST', '/api/admin/decisions', { kind: 'crew', id: crew.id, decision: 'approved' });
+  await founder('POST', `/api/crews/${crew.id}/messages`, { text: 'Founder only for now' });
+
+  const ask = await stranger('POST', `/api/crews/${crew.id}/join`);
+  assert.equal(ask.status, 200);
+  assert.equal(ask.data.joined, false);
+  assert.equal(ask.data.requested, true);
+  assert.equal(ask.data.crew.members, 1, 'a request does not count as a member');
+  await stranger('POST', `/api/crews/${crew.id}/join`); // asking twice is still one request
+  assert.equal((await stranger('GET', `/api/crews/${crew.id}/messages`)).status, 403);
+  assert.equal((await stranger('POST', `/api/crews/${crew.id}/messages`, { text: 'hello' })).status, 403);
+  const me = (await stranger('GET', '/api/auth/me')).data.me;
+  assert.deepEqual([me.joined.includes(crew.id), me.requested.includes(crew.id)], [false, true]);
+
+  assert.equal((await stranger('GET', `/api/crews/${crew.id}/requests`)).status, 403, 'only the founder sees requests');
+  const open = (await founder('GET', `/api/crews/${crew.id}/requests`)).data.requests;
+  assert.equal(open.length, 1);
+  assert.equal((await stranger('POST', `/api/crews/${crew.id}/requests/${open[0].id}`, { decision: 'approve' })).status, 403, 'nobody lets themselves in');
+  assert.equal((await founder('POST', `/api/crews/${crew.id}/requests/${open[0].id}`, { decision: 'maybe' })).status, 422);
+  const yes = await founder('POST', `/api/crews/${crew.id}/requests/${open[0].id}`, { decision: 'approve' });
+  assert.equal(yes.data.crew.members, 2);
+  assert.equal((await stranger('GET', `/api/crews/${crew.id}/messages`)).status, 200);
+  assert.equal((await founder('POST', `/api/crews/${crew.id}/requests/${open[0].id}`, { decision: 'approve' })).status, 404, 'already answered');
+
+  await other('POST', `/api/crews/${crew.id}/join`);
+  const next = (await founder('GET', `/api/crews/${crew.id}/requests`)).data.requests[0];
+  await founder('POST', `/api/crews/${crew.id}/requests/${next.id}`, { decision: 'decline' });
+  assert.equal((await other('GET', `/api/crews/${crew.id}/messages`)).status, 403);
+  assert.equal((await other('GET', '/api/auth/me')).data.me.requested.length, 0);
+});
+
+test('forgotten password: a one-time link changes it and signs out every device', async () => {
+  const call = client(); const phone = client();
+  await signUp(call, 'forgot@test.pk');
+  await phone('POST', '/api/auth/login', { email: 'forgot@test.pk', password: 'secret123' });
+  const known = await call('POST', '/api/auth/forgot', { email: 'forgot@test.pk' });
+  const mail = outbox.at(-1);
+  assert.equal(mail.to, 'forgot@test.pk');
+  const token = mail.message.split('/reset#')[1];
+  assert.match(token, /^[0-9a-f]{64}$/);
+  const sent = outbox.length;
+  const unknown = await call('POST', '/api/auth/forgot', { email: 'nobody@test.pk' });
+  assert.deepEqual(unknown.data, known.data, 'the answer never says who has an account');
+  assert.equal(outbox.length, sent, 'and nothing is sent');
+  assert.ok(!JSON.stringify(await app.store.db.resets.list()).includes(token), 'only a hash of the token is stored');
+
+  assert.equal((await call('POST', '/api/auth/reset', { token, password: 'short' })).status, 422);
+  assert.equal((await call('POST', '/api/auth/reset', { token: 'wrong', password: 'brandnew99' })).status, 410);
+  const both = await Promise.all([1, 2].map(() => client()('POST', '/api/auth/reset', { token, password: 'brandnew99' })));
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 410], 'the link works once');
+  assert.equal((await phone('GET', '/api/auth/me')).data.me, null, 'old sessions are gone');
+  assert.equal((await phone('POST', '/api/auth/login', { email: 'forgot@test.pk', password: 'secret123' })).status, 401);
+  assert.equal((await phone('POST', '/api/auth/login', { email: 'forgot@test.pk', password: 'brandnew99' })).status, 200);
+
+  await call('POST', '/api/auth/forgot', { email: 'forgot@test.pk' });
+  const late = outbox.at(-1).message.split('/reset#')[1];
+  await app.store.db.resets.changeAll({}, { $set: { expiresAt: Date.now() - 1 } });
+  assert.equal((await call('POST', '/api/auth/reset', { token: late, password: 'brandnew77' })).status, 410, 'links expire');
+});
+
+test('hosts can edit their own event: it is reviewed again, and booked guests are protected', async () => {
+  const hostCall = client(); const guest = client(); const staff = await adminClient();
+  await signUp(hostCall, 'edit-host@test.pk'); await signUp(guest, 'edit-guest@test.pk');
+  const e = (await hostCall('POST', '/api/host/events', eventForm())).data.event;
+  const url = `/api/host/events/${e.id}`;
+  await staff('POST', '/api/admin/decisions', { kind: 'event', id: e.id, decision: 'approved' });
+
+  assert.equal((await guest('PUT', url, eventForm({ title: 'Hijacked' }))).status, 404, 'only the owner can edit');
+  assert.equal((await hostCall('PUT', url, eventForm({ title: 'x', desc: 'short' }))).status, 422);
+  const cap = await hostCall('PUT', url, eventForm({ cap: 12 }));
+  assert.equal(cap.status, 200, JSON.stringify(cap.data));
+  assert.deepEqual([cap.data.event.status, cap.data.event.cap, cap.data.needsReview], ['published', 12, false]);
+
+  const b = await book(guest, e, 'edit-booking-1', 3);
+  assert.equal(b.status, 201, JSON.stringify(b.data));
+  assert.ok((await hostCall('PUT', url, eventForm({}, 8))).data.error.fields.date, 'the date is fixed once booked');
+  assert.ok((await hostCall('PUT', url, eventForm({ cap: 2 }))).data.error.fields.cap, 'capacity stays above what is booked');
+  const renamed = await hostCall('PUT', url, eventForm({ title: 'Rooftop Chess Night', place: 'Second Floor' }));
+  assert.deepEqual([renamed.data.event.status, renamed.data.needsReview], ['pending', true]);
+  assert.equal((await guest('GET', `/api/events/${e.id}`)).status, 404, 'hidden until the admin checks it again');
+  const kept = (await guest('GET', `/api/bookings/${b.data.booking.ref}`)).data.booking;
+  assert.deepEqual([kept.status, kept.title], ['confirmed', 'Rooftop Chess Night']);
+});
+
+test('hosts can remove their own event: guests are told, and it cannot be booked again', async () => {
+  const hostCall = client(); const guest = client(); const staff = await adminClient();
+  await signUp(hostCall, 'remove-host@test.pk'); await signUp(guest, 'remove-guest@test.pk');
+  const e = (await hostCall('POST', '/api/host/events', eventForm({ title: 'Cancelled Picnic' }))).data.event;
+  await staff('POST', '/api/admin/decisions', { kind: 'event', id: e.id, decision: 'approved' });
+  const ref = (await book(guest, e, 'remove-booking-1')).data.booking.ref;
+  assert.equal((await guest('DELETE', `/api/host/events/${e.id}`)).status, 404);
+  const gone = await hostCall('DELETE', `/api/host/events/${e.id}`);
+  assert.deepEqual([gone.status, gone.data.cancelled], [200, 1]);
+  const b = (await guest('GET', `/api/bookings/${ref}`)).data.booking;
+  assert.equal(b.status, 'cancelled');
+  assert.match(b.refundNote, /host cancelled/);
+  assert.equal((await book(guest, e, 'remove-booking-2')).status, 404);
+  assert.equal((await hostCall('GET', '/api/host/events')).data.events.length, 0);
+  assert.equal((await hostCall('DELETE', `/api/host/events/${e.id}`)).status, 404);
+  assert.equal((await staff('POST', '/api/admin/decisions', { kind: 'event', id: e.id, decision: 'approved' })).status, 404, 'removed stays removed');
+});
+
+test('broken input gets a clear 400 or 422, never a server error', async () => {
+  for (const p of ['/%E0%A4%A', '/%00', '/api/events/%E0%A4%A', '/js/%']) assert.equal((await fetch(base + p)).status, 400, p);
+  const send = (url, method, body, cookie = '') => fetch(base + url, { method, headers: { 'Content-Type': 'application/json', 'X-Fomo-Client': 'web', Cookie: cookie }, body });
+  for (const body of ['null', '[]', '5', '"text"', '{broken']) assert.equal((await send('/api/auth/login', 'POST', body)).status, 400, body);
+  assert.equal((await fetch(base + '/api/auth/me', { headers: { Cookie: 'fomo_session=%E0%A4%A' } })).status, 200, 'a broken cookie just means signed out');
+
+  // Every route that takes a body, with odd but valid JSON.
+  const login = await send('/api/auth/login', 'POST', JSON.stringify({ email: 'admin@fomo.pk', password: 'admin12345' }));
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const posts = ['/api/auth/signup', '/api/auth/verify', '/api/auth/login', '/api/auth/forgot', '/api/auth/reset', '/api/newsletter', '/api/crews', '/api/crews/weekend-hikers/messages', '/api/crews/weekend-hikers/requests/x', '/api/reports',
+    '/api/venue-requests', '/api/holds', '/api/orders', '/api/bookings/x/paid', '/api/bookings/x/review', '/api/host/bookings/x/decision', '/api/host/events', '/api/admin/decisions'];
+  const routes = posts.map((u) => ['POST', u]).concat([['PATCH', '/api/me/prefs'], ['PUT', '/api/me/payout'], ['PATCH', '/api/host/events/x/payout'], ['PUT', '/api/host/events/x']]);
+  const keys = ['email', 'password', 'name', 'code', 'token', 'challengeId', 'payout', 'permit', 'rules', 'interests', 'date', 'type', 'eventId', 'holdId', 'kind', 'id', 'text', 'idempotencyKey'];
+  for (const [method, url] of routes) {
+    for (const v of [null, {}, [], { $gt: '' }, 1e999, 'x'.repeat(3000)]) {
+      const r = await send(url, method, JSON.stringify(Object.fromEntries(keys.map((k) => [k, v]))), cookie);
+      assert.ok(r.status < 500, `${method} ${url} with ${JSON.stringify(v).slice(0, 20)} gave ${r.status}`);
+    }
+  }
+});
+
+test('privacy settings: initials show in a crew only while the profile is public', async () => {
+  const call = client();
+  await signUp(call, 'private@test.pk');
+  const crew = (await call('POST', '/api/crews', crewForm('Privacy Walkers', 'Public'))).data.crew;
+  assert.deepEqual(crew.faces, ['TU']);
+  assert.equal((await call('PATCH', '/api/me/prefs', { publicProfile: false })).data.prefs.publicProfile, false);
+  const after = (await call('POST', `/api/crews/${crew.id}/join`)).data.crew;
+  assert.deepEqual([after.faces, after.members], [[], 1], 'still counted, no longer shown');
 });

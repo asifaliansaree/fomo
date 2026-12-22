@@ -1,7 +1,8 @@
 'use strict';
 const auth = require('../lib/auth');
 const { HttpError, Checker } = require('../lib/validate');
-const { ACTIVE, refundFor, isActive } = require('../lib/domain');
+const { refundFor, isActive } = require('../lib/domain');
+const { closeListings } = require('../lib/listings');
 const { readPayout } = require('../lib/payout');
 const { guestViews } = require('./bookings');
 
@@ -50,12 +51,7 @@ module.exports = function register({ route }) {
     const now = Date.now();
 
     // Their own listings come down; guests already booked are told the host cancelled.
-    const mine = (await db.events.list({ ownerId: user.id })).map((e) => e.id);
-    await db.events.changeAll({ ownerId: user.id }, { $set: { status: 'removed' } });
-    await db.bookings.changeAll(
-      { type: 'event', itemId: { $in: mine }, status: { $in: ACTIVE }, whenTs: { $gt: now } },
-      { $set: { status: 'cancelled', refundNote: 'The host closed their account and cancelled this plan. Anything you paid should be returned by the host.', cancelledAt: now }, $push: { history: { ts: now, status: 'cancelled', by: 'host' } } }
-    );
+    await closeListings(db, await db.events.list({ ownerId: user.id }), 'The host closed their account and cancelled this plan. Anything you paid should be returned by the host.', now);
 
     for (const b of await db.bookings.list({ userId: user.id })) {
       const set = { userId: null, contact: null };
@@ -64,12 +60,12 @@ module.exports = function register({ route }) {
     }
     const theirs = { userId: user.id };
     await Promise.all([
-      db.memberships.remove(theirs), db.holds.remove(theirs),
+      db.memberships.remove(theirs), db.joinRequests.remove(theirs), db.resets.remove(theirs), db.holds.remove(theirs),
       db.messages.changeAll(theirs, { $set: { userId: null, name: 'Former member' } }),
       db.reviews.changeAll(theirs, { $set: { userId: null, name: 'Former member' } }),
       db.venueMessages.changeAll(theirs, { $set: { userId: null, name: 'Former member' } }),
       db.reports.changeAll(theirs, { $set: { userId: null } }),
-      db.crews.changeAll({ ownerId: user.id }, { $set: { ownerName: 'Former member' } })
+      db.crews.changeAll({ ownerId: user.id }, { $set: { ownerId: null, ownerName: 'Former member' } }) // the admin looks after crews with no owner
     ]);
     await db.sessions.remove(theirs);
     await db.users.remove({ id: user.id });
