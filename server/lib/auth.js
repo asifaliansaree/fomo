@@ -40,7 +40,7 @@ function parseCookies(header) {
   const out = {};
   String(header || '').split(';').forEach((part) => {
     const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim(); // our session token is plain hex, so nothing to decode
   });
   return out;
 }
@@ -77,7 +77,7 @@ async function destroySession(db, req) {
 /** What the browser is allowed to see about the signed-in user. */
 async function publicMe(db, u) {
   if (!u) return null;
-  const joined = await db.memberships.list({ userId: u.id });
+  const [joined, requested] = await Promise.all([db.memberships.list({ userId: u.id }), db.joinRequests.list({ userId: u.id })]);
   return {
     id: u.id,
     name: u.name,
@@ -90,6 +90,7 @@ async function publicMe(db, u) {
     idVerified: !!u.idVerified,
     saved: u.saved || [],
     joined: joined.map((m) => m.crewId),
+    requested: requested.map((r) => r.crewId),
     prefs: u.prefs,
     payout: u.payout || null,
     createdAt: u.createdAt
