@@ -1,0 +1,9 @@
+node_modules/
+server/data/*
+!server/data/.gitkeep
+server/uploads/
+.env
+.DS_Store
+__MACOSX/
+*.log
+*.zip

@@ -1,0 +1,12 @@
+{
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "files.eol": "\n",
+  "files.exclude": {
+    "**/*.tmp": true
+  },
+  "search.exclude": {
+    "server/data": true,
+    "server/uploads": true
+  }
+}
