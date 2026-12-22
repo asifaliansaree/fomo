@@ -241,7 +241,6 @@ All endpoints are under `/api` and return JSON. State-changing requests must sen
 - [`mongodb`](https://www.npmjs.com/package/mongodb) 7 (Apache-2.0), the official Node.js driver: the only npm dependency.
 - Fonts: [Geist](https://fonts.google.com/specimen/Geist) and [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque) from Google Fonts (SIL Open Font License).
 - No front-end framework or CSS library.
-- An AI assistant (Claude) was used during development; see the report for what it was used for.
 
 ---
 
