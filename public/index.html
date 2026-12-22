@@ -13,10 +13,37 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Geist:wght@400;500;600;700;800&display=swap">
+  <!-- Loaded without holding up the page: main.js switches it on. Until then, and offline, system fonts are used. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Geist:wght@400;500;600;700;800&display=swap" media="print" id="webfonts">
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/css/utilities.css">
-  <script src="/js/app.js" defer></script>
+  <link rel="modulepreload" href="/js/actions.js">
+  <link rel="modulepreload" href="/js/components/booking-widget.js">
+  <link rel="modulepreload" href="/js/components/cards.js">
+  <link rel="modulepreload" href="/js/components/motion.js">
+  <link rel="modulepreload" href="/js/components/payout.js">
+  <link rel="modulepreload" href="/js/components/shell.js">
+  <link rel="modulepreload" href="/js/core/api.js">
+  <link rel="modulepreload" href="/js/core/icons.js">
+  <link rel="modulepreload" href="/js/core/nearby.js">
+  <link rel="modulepreload" href="/js/core/search.js">
+  <link rel="modulepreload" href="/js/core/state.js">
+  <link rel="modulepreload" href="/js/core/time.js">
+  <link rel="modulepreload" href="/js/core/util.js">
+  <link rel="modulepreload" href="/js/events.js">
+  <link rel="modulepreload" href="/js/forms.js">
+  <link rel="modulepreload" href="/js/router.js">
+  <link rel="modulepreload" href="/js/views/account.js">
+  <link rel="modulepreload" href="/js/views/admin.js">
+  <link rel="modulepreload" href="/js/views/auth.js">
+  <link rel="modulepreload" href="/js/views/checkout.js">
+  <link rel="modulepreload" href="/js/views/crews.js">
+  <link rel="modulepreload" href="/js/views/discover.js">
+  <link rel="modulepreload" href="/js/views/home.js">
+  <link rel="modulepreload" href="/js/views/host.js">
+  <link rel="modulepreload" href="/js/views/info.js">
+  <link rel="modulepreload" href="/js/views/venues.js">
+  <script type="module" src="/js/main.js"></script>
 </head>
 <body>
   <a href="#main" class="sr" id="skip">Skip to content</a>
