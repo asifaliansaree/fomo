@@ -1,5 +1,7 @@
 # fomo
 
+Repository: https://github.com/asifaliansaree/fomo
+
 **Your city. Your people. Your next story.**
 
 fomo is a free platform for things to do in Islamabad and Rawalpindi: discover what's on near you, join interest-based crews, book sports courts, and list your own events. Every account can both join plans and host them. fomo never handles money: guests pay hosts directly (JazzCash, Easypaisa, Raast, bank transfer or cash) and the host confirms the payment, Airbnb-style but with no money passing through the platform.
@@ -239,7 +241,6 @@ All endpoints are under `/api` and return JSON. State-changing requests must sen
 - [`mongodb`](https://www.npmjs.com/package/mongodb) 7 (Apache-2.0), the official Node.js driver: the only npm dependency.
 - Fonts: [Geist](https://fonts.google.com/specimen/Geist) and [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque) from Google Fonts (SIL Open Font License).
 - No front-end framework or CSS library.
-- An AI assistant (Claude) was used during development; see the report for what it was used for.
 
 ---
 
