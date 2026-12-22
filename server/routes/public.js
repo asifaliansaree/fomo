@@ -71,7 +71,7 @@ module.exports = function register(deps) {
   });
 
   /* Plain pages for search engines. */
-  const origin = process.env.PUBLIC_URL || 'http://localhost:3000';
+  const origin = deps.siteUrl;
   deps.pages = {
     '/robots.txt': () => ({ type: 'text/plain; charset=utf-8', body: `User-agent: *\nDisallow: /account\nDisallow: /checkout\nDisallow: /admin\nDisallow: /host\nSitemap: ${origin}/sitemap.xml\n` }),
     '/sitemap.xml': async () => {

@@ -56,8 +56,12 @@ function readJson(req, limitBytes = 64 * 1024) {
     });
     req.on('end', () => {
       if (!chunks.length) return resolve({});
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
-      catch (e) { reject(new HttpError(400, 'bad_json', 'The request body is not valid JSON.')); }
+      let body;
+      try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+      catch (e) { return reject(new HttpError(400, 'bad_json', 'The request body is not valid JSON.')); }
+      // "null", "[]" and "5" are valid JSON too, but every route expects named fields.
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return reject(new HttpError(400, 'bad_json', 'The request body must be a JSON object.'));
+      resolve(body);
     });
     req.on('error', reject);
   });
@@ -81,10 +85,17 @@ const TYPES = {
   '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.woff2': 'font/woff2'
 };
 
+/** Decodes one part of a URL. Broken escapes such as "%E0%A4%A" are the caller's mistake, so they get a 400. */
+function decodePart(s) {
+  let out;
+  try { out = decodeURIComponent(s); } catch (e) { out = '\0'; }
+  if (out.includes('\0')) throw new HttpError(400, 'bad_url', 'That web address is not valid.');
+  return out;
+}
+
 /** Serves files from publicDir. Paths without an extension fall back to index.html (client-side routing). */
 function serveStatic(publicDir, req, res) {
-  const url = new URL(req.url, 'http://local');
-  let rel = decodeURIComponent(url.pathname);
+  let rel = decodePart(req.url.split('?')[0]);
   if (rel.endsWith('/')) rel += 'index.html';
   const ext = path.extname(rel);
   const target = path.resolve(publicDir, '.' + (ext ? rel : '/index.html'));
@@ -103,4 +114,4 @@ function serveStatic(publicDir, req, res) {
   });
 }
 
-module.exports = { SECURITY_HEADERS, sendJson, sendError, readJson, rateLimiter, serveStatic };
+module.exports = { SECURITY_HEADERS, sendJson, sendError, readJson, rateLimiter, decodePart, serveStatic };

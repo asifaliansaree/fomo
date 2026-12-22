@@ -7,9 +7,9 @@ const DEFAULT_DB = 'fomo';
 const ACTIVE = ['awaiting_payment', 'payment_sent', 'confirmed'];
 
 const COLLECTIONS = [
-  'users', 'sessions', 'challenges',                                   // accounts
+  'users', 'sessions', 'challenges', 'resets',                         // accounts
   'cities', 'areas', 'categories', 'refundPolicies', 'collections', 'faqs', // reference content
-  'hosts', 'events', 'crews', 'memberships', 'messages', 'venues', 'reviews',
+  'hosts', 'events', 'crews', 'memberships', 'joinRequests', 'messages', 'venues', 'reviews',
   'holds', 'bookings',                                                 // reservations
   'reports', 'verifications', 'venueRequests', 'venueMessages', 'newsletter', 'audit', 'meta'
 ];
@@ -22,6 +22,7 @@ const INDEXES = {
   users: [[{ id: 1 }, { unique: true }], [{ email: 1 }, { unique: true }]],
   sessions: [[{ tokenHash: 1 }, { unique: true }], [{ userId: 1 }], [{ expiresAt: 1 }]],
   challenges: [[{ id: 1 }, { unique: true }], [{ 'pending.email': 1 }]],
+  resets: [[{ tokenHash: 1 }, { unique: true }], [{ userId: 1 }], [{ expiresAt: 1 }]],
   cities: [[{ id: 1 }, { unique: true }]],
   areas: [[{ city: 1, name: 1 }, { unique: true }]],
   categories: [[{ id: 1 }, { unique: true }]],
@@ -31,6 +32,7 @@ const INDEXES = {
   events: [[{ id: 1 }, { unique: true }], [{ status: 1 }], [{ ownerId: 1 }]],
   crews: [[{ id: 1 }, { unique: true }], [{ status: 1 }]],
   memberships: [[{ crewId: 1, userId: 1 }, { unique: true }], [{ userId: 1 }]],
+  joinRequests: [[{ id: 1 }, { unique: true }], [{ crewId: 1, userId: 1 }, { unique: true }], [{ userId: 1 }]], // one open request per person
   messages: [[{ crewId: 1, ts: -1 }], [{ userId: 1 }]],
   venues: [[{ id: 1 }, { unique: true }], [{ ownerId: 1 }]],
   reviews: [
