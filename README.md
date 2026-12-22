@@ -17,40 +17,54 @@ The only npm dependency is the official `mongodb` driver.
 
 ## Quick start
 
-You need **Node.js 20.19 or newer** (https://nodejs.org) and **MongoDB Community Server** running on this computer.
+You need **Node.js 20.19 or newer** (https://nodejs.org) and **MongoDB Community Server** (https://www.mongodb.com/try/download/community) running on this computer.
 
-1. Make sure MongoDB is running (Homebrew install):
+### 1. Start MongoDB
 
-   ```bash
-   brew services start mongodb-community
-   ```
+| System | Install | Start | Check it is running |
+| --- | --- | --- | --- |
+| **Windows** | Run the `.msi` from the link above, choose *Complete*, and keep *Install MongoDB as a Service* ticked | It starts by itself. Otherwise, in a terminal opened **as administrator**: `net start MongoDB` | `sc query MongoDB` says `RUNNING` |
+| **macOS** | `brew tap mongodb/brew && brew install mongodb-community` | `brew services start mongodb-community` | `brew services list` |
+| **Linux (Ubuntu/Debian)** | Add MongoDB's package source for your release (https://www.mongodb.com/docs/manual/administration/install-on-linux/), then `sudo apt install mongodb-org` | `sudo systemctl start mongod` (add `sudo systemctl enable mongod` to start it at boot) | `systemctl status mongod` |
 
-2. In this folder, install the MongoDB driver (once):
+No local MongoDB? A free MongoDB Atlas database works too: put its connection string in `MONGODB_URI` (see [Settings](#settings)).
 
-   ```bash
-   npm install
-   ```
+### 2. Install and run
 
-3. Start fomo:
+The same on every system, in this folder:
 
-   ```bash
-   npm start
-   ```
+```bash
+npm install
+```
 
-4. Open **http://localhost:3000** in your browser.
+```bash
+npm start
+```
 
-On the first start fomo creates a database called `fomo` in your MongoDB server. If `server/data/db.json` from an older version exists, its accounts, crews and bookings are copied in; otherwise the starting content is added. After that everything is read from and written to MongoDB, and the JSON file is no longer used.
+Open **http://localhost:3000**. To stop the server, press `Ctrl+C` in the terminal.
 
-To stop the server, press `Ctrl+C` in the terminal.
+On the first start fomo creates a database called `fomo`, builds its indexes and adds the starting content by itself. There is no script to import.
 
-### Demo accounts
+### 3. Fill it with activity for a demo (optional)
+
+A new database has no members, so crews and events look empty. This adds 20 made-up members who join crews, chat and book plans, plus two listings hosted by the demo member:
+
+```bash
+npm run demo
+```
+
+They are ordinary records that the app counts like any other, marked `demo: true`. `npm run demo:remove` takes them out again. Run it shortly before presenting: weekly events start counting again after each date passes.
+
+### Demo accounts (local only)
 
 | Role | Email | Password |
 | --- | --- | --- |
 | Member | `demo@fomo.pk` | `demo12345` |
 | Admin (the only staff account) | `admin@fomo.pk` | `admin12345` |
 
-You can also create your own account. The 6-digit verification code is **printed in the terminal** (standing in for SMS) and, in development, shown on the page too.
+These exist only for running fomo on your own computer. With `NODE_ENV=production` the demo member is not created and the admin gets the password in `ADMIN_PASSWORD`, or a random one that is printed once in the server log.
+
+You can also create your own account. The 6-digit verification code is **printed in the terminal** (standing in for SMS) and, in development, shown on the page too. Password reset links are printed in the terminal as well.
 
 ### Useful commands
 
@@ -58,7 +72,8 @@ You can also create your own account. The 6-digit verification code is **printed
 | --- | --- |
 | `npm start` | Runs the server on http://localhost:3000 |
 | `npm run dev` | Same, but restarts automatically when you edit server files |
-| `npm test` | Runs the API test suite (19 end-to-end tests) in a throwaway database that is dropped afterwards |
+| `npm test` | Runs the API test suite (25 end-to-end tests) in a throwaway database that is dropped afterwards |
+| `npm run demo`, `npm run demo:remove` | Adds or removes sample members, crew joins, chat and bookings |
 | `npm run seed` | Adds the starting content if the database is empty; changes nothing otherwise |
 | `npm run db:reset` | **Erases the `fomo` database**, accounts and bookings included, and adds the starting content again |
 | `PORT=4000 npm start` | Runs on another port (Windows PowerShell: `$env:PORT=4000; npm start`) |
@@ -72,10 +87,13 @@ In VS Code you can also press **F5** and choose **Run fomo server** or **Run tes
 1. **Near me.** Click **Near me** in the top bar and allow location (or pick your area). Home gets a "Happening near you" section, cards show distances, and Explore can sort by *Nearest to me* and filter *Within 3/5/10/20 km*. The location stays in the browser; it is never sent to the server. (Browsers only allow location on `localhost` or HTTPS.)
 2. **Reserve and pay the host.** Open *Creative Pottery Workshop* → Reserve a spot → add details → you see the host's account details, the amount and your booking reference. Enter the transaction ID → the booking shows **Paid · host to confirm**. Log in as `admin@fomo.pk` (who handles the sample listings, which have no owner account) → Your hosting → Guests and payments → **Confirm received**. The guest's booking turns **Confirmed**.
 3. **Book a court.** Venues → *Court Nine* → pick a slot → Reserve. The slot is held for 10 minutes while you add details, then reserved while you pay the venue.
-3. **Join a crew and chat.** Crews → *Weekend Hikers* → Join. Type a phone number in chat: the server hides it.
-4. **Host an event.** Any account: **List your event** → fill it in, add how guests pay you (saved for next time), optionally pin the exact location. It stays private ("In review") until the admin approves it in the **Admin console**. Guests who reserve then pay you directly, and you confirm them under **Guests and payments**.
-5. **Cancel a booking.** Account → My plans → Cancel. Nothing is owed if you hadn't paid; otherwise the host's refund rule applies and the host refunds you directly.
-6. **Search in Roman Urdu.** Try `khel`, `mausiqi`, `pahar` or `khana`.
+4. **Join a crew and chat.** Crews → *Weekend Hikers* → Join. Type a phone number in chat: the server hides it.
+5. **Join a crew that approves members.** Crews → *Builders & Founders* → Ask to join. The chat stays closed until the founder approves (the admin does this for sample crews, on the crew's page).
+6. **Host an event.** Any account: **List your event** → fill it in, add how guests pay you (saved for next time), optionally pin the exact location. It stays private ("In review") until the admin approves it in the **Admin console**. Guests who reserve then pay you directly, and you confirm them under **Guests and payments**.
+7. **Edit or remove an event.** Your hosting → My listings. Changes to what guests read go back to the admin. Once someone has booked, the time, price and refund rule are fixed. Removing an event cancels its bookings and tells the guests.
+8. **Cancel a booking.** Account → My plans → Cancel. Nothing is owed if you hadn't paid; otherwise the host's refund rule applies and the host refunds you directly.
+9. **Forgot your password?** Log in → Forgot password. Open the link from the terminal; it works once and signs out every device.
+10. **Search in Roman Urdu.** Try `khel`, `mausiqi`, `pahar` or `khana`.
 
 ---
 
@@ -90,7 +108,8 @@ In VS Code you can also press **F5** and choose **Run fomo server** or **Run tes
 | Court availability | Real holds and bookings only |
 | Payments | **Not handled by fomo.** Guests pay hosts directly; hosts confirm. Unpaid reservations are released after 24 hours. Sample payout details are not real accounts |
 | Location | Browser geolocation, kept in the browser. Area centre points are in the `areas` collection |
-| Emails and reminders | Logged in the terminal; no email service connected |
+| Password reset | Real one-time links (30 minutes); printed in the terminal instead of emailed |
+| Emails and reminders | No email service connected, so reminders are not sent |
 | Photos | Generated colour "aura" artwork stands in for real event photography |
 | Database | MongoDB Community Server, database `fomo` |
 
@@ -112,19 +131,30 @@ fomo/
 │   │   ├── validate.js     Centralised input validation
 │   │   ├── domain.js       Business rules: availability, fees, refunds, views
 │   │   ├── payout.js       Validates a host's "how guests pay me" details
+│   │   ├── listings.js     Takes events down and cancels their bookings
+│   │   ├── notify.js       Where SMS and email leave the app (printed in the terminal)
 │   │   ├── geo.js          Finds coordinates for "near me"
 │   │   ├── http.js         JSON responses, body parsing, rate limits, static files
 │   │   └── time.js         Pakistan Standard Time helpers
 │   ├── routes/             public, auth, me, crews, bookings, host, admin
-│   ├── seed/               Starting content, first-run setup and the old-file import
-│   ├── data/               Old JSON data file, only read by the first-run import
+│   ├── seed/               Starting content, first-run setup, optional demo activity
+│   ├── data/               Empty; an old db.json placed here is imported on the first run
 │   └── uploads/            Private permit uploads (git-ignored, never served)
 ├── public/                 The web app (served as static files)
 │   ├── index.html
 │   ├── css/styles.css      Design system: tokens, components, layouts
-│   └── js/app.js           Router, views, API calls
+│   ├── css/utilities.css   Small spacing, size and alignment helpers
+│   └── js/
+│       ├── main.js         Starts the app
+│       ├── router.js       Address → page
+│       ├── actions.js      What each button does
+│       ├── forms.js        What each form does
+│       ├── events.js       Page-wide listeners
+│       ├── core/           API calls, state, time, search, location, icons
+│       ├── components/     Top bar, cards, booking widget, micro-interactions
+│       └── views/          One file per area: home, discover, crews, checkout, host…
 ├── tests/api.test.js       End-to-end API tests (node:test)
-└── docs/api.http           Example API calls for the VS Code REST Client extension
+└── docs/                   Report, diagrams, test table, presentation notes, screenshots
 ```
 
 ---
@@ -140,6 +170,7 @@ All endpoints are under `/api` and return JSON. State-changing requests must sen
 | GET | `/api/availability?date=YYYY-MM-DD` | anyone | Slot states for every venue |
 | POST | `/api/auth/signup` → `/api/auth/verify` | anyone | Create an account with a verification code |
 | POST | `/api/auth/login`, `/api/auth/logout` | anyone | Sessions |
+| POST | `/api/auth/forgot` → `/api/auth/reset` | anyone | One-time password reset link |
 | GET | `/api/me/bookings` | member | Your bookings with refund previews |
 | PUT/DELETE | `/api/me/saved/:eventId` | member | Save or unsave |
 | PATCH | `/api/me/prefs` | member | Privacy and reminder settings |
@@ -152,44 +183,84 @@ All endpoints are under `/api` and return JSON. State-changing requests must sen
 | PUT | `/api/me/payout` | member | Save your default payment details |
 | GET | `/api/host/bookings` | member | Guests and payments for your listings |
 | POST | `/api/host/bookings/:ref/decision` | member | `confirm`, `not_received` or `release` |
-| POST | `/api/crews`, `/api/crews/:id/join`, `/leave` | member | Crews |
+| POST | `/api/crews`, `/api/crews/:id/join`, `/leave` | member | Crews; joining an approve-only crew sends a request |
+| GET, POST | `/api/crews/:id/requests`, `/api/crews/:id/requests/:requestId` | founder | See, approve or decline join requests |
 | GET/POST | `/api/crews/:id/messages` | crew member | Members-only chat |
 | POST | `/api/reports`, `/api/venues/:id/messages`, `/api/venue-requests` | member | Trust and venue contact |
 | GET/POST | `/api/host/overview`, `/api/host/events` | member | Your hosting (every member) |
+| PUT/DELETE | `/api/host/events/:id` | the event's host | Edit or remove an event |
 | GET/POST | `/api/admin/queue`, `/api/admin/decisions` | staff only | Review queue and audit log |
 
 ---
 
 ## How it maps to the SRS
 
-| SRS requirement | Where |
+| SRS requirement | Status | Where | Why it was chosen for this version |
+| --- | --- | --- | --- |
+| FR-1 Register and log in with OTP | Done | `routes/auth.js` | Bookings, crews and hosting all need to know who someone is |
+| FR-2 Public profile | Partly | Account → Profile, privacy settings | Members control whether others see their initials; there is no separate profile page yet |
+| FR-3 Verification and badges | Partly | Badges, admin queue | Guests pay hosts directly, so they must see who has been checked. Uploading identity documents is future work |
+| FR-4 Crews: create, join, approve, leave | Done | `routes/crews.js` | Finding people to go with is the point of fomo |
+| FR-5 Event list with filters and detail page | Done | Explore, event pages | The first thing every visitor needs |
+| FR-6 Capacity and RSVP | Done | `routes/bookings.js` | A full event must never be oversold |
+| FR-7 Venues with live availability | Done | `/api/availability` | Replaces phoning courts to ask what is free |
+| FR-8 10-minute hold, no double booking | Done | `POST /api/holds`, unique index | Two people must never get the same slot |
+| FR-9 Payment | Changed | `routes/bookings.js` | Guests pay hosts directly; fomo records and confirms it. A payment gateway needs a registered business |
+| FR-10 Chat after joining, contacts hidden | Done | Crew chat | Lets members plan without sharing phone numbers |
+| FR-11 Cancel under the stated refund rule | Done | `refundFor` in `lib/domain.js` | Fair, predictable cancellations |
+| FR-12 Host and venue portal | Partly | Your hosting | Hosts can list, edit, remove and confirm payments. Venue owners can only ask to be listed |
+| FR-13 Admin panel | Done | Admin console | Nothing goes public without a check |
+| FR-20 to FR-23 Category rules, age gate, NOC, banned content | Done | Checkout, listing form, review | Legal and safety needs for public events |
+
+### Changes since the design stage
+
+| Change | Reason |
 | --- | --- |
-| FR-1 Register and log in with OTP | `routes/auth.js`, sign-up screens |
-| FR-2 Public profile | Account → Profile |
-| FR-3 Verification and badges | Verified badges, trust console verification queue |
-| FR-4 Crews: create, join, leave | `routes/crews.js`, Crews screens |
-| FR-5 Event list with filters and detail page | Explore (filters kept in the URL), event pages |
-| FR-6 Capacity and RSVP | Server-side capacity checks in `routes/bookings.js` |
-| FR-7 Venues with live availability | `/api/availability`, Venues screens |
-| FR-8 10-minute hold, no double booking | `POST /api/holds` and the final check in `POST /api/orders` |
-| FR-9 Payment | Off-platform: host payout details shown after reserving, transaction ID, host confirmation (`routes/bookings.js`) |
-| FR-10 In-app chat after joining, contacts hidden | Members-only crew chat with masking |
-| FR-11 Cancel under the stated refund rule | `refundFor` in `lib/domain.js` |
-| FR-12 Host and venue portal | Organizer portal |
-| FR-13 Admin panel | Trust team console |
-| FR-20 to FR-23 (category rules, age gate, NOC, banned content) | Age confirmation, permit upload, review before publishing |
+| Payment goes from guest to host, not through fomo | Handling money needs a registered business and a gateway contract, and mock payments would mislead people |
+| Every member can host; no separate organizer account | One account is simpler, and most hosts are also guests |
+| Data moved from a JSON file to MongoDB | A real database gives indexes, atomic updates and safe use by several people at once |
+| Generated colour artwork instead of event photos | We have no rights to real event photos, and stock photos would misrepresent the plans |
+| Darker green, amber and red for text | The original shades had contrast of 3.0 to 4.0 to 1; readable text needs 4.5 |
+| The top bar collapses into a menu below 1180 px | At 1024 px the links pushed the page wider than the screen |
+| Password reset, crew approval, and editing or removing events were added | They were missing or did not work in earlier versions |
+
+### Future work
+
+- Upload of identity documents for verification (FR-3) and a public profile page (FR-2).
+- A calendar that venue owners manage themselves (FR-12).
+- Real SMS and email delivery, including reminders. Only `server/lib/notify.js` has to change.
+- Real event photos, and replies from venues inside fomo.
+- Any other SRS requirement not in the table above.
+
+---
+
+## Libraries, tools and credits
+
+- [`mongodb`](https://www.npmjs.com/package/mongodb) 7 (Apache-2.0), the official Node.js driver: the only npm dependency.
+- Fonts: [Geist](https://fonts.google.com/specimen/Geist) and [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque) from Google Fonts (SIL Open Font License).
+- No front-end framework or CSS library.
+- An AI assistant (Claude) was used during development; see the report for what it was used for.
 
 ---
 
 ## Going to production
 
-These are the pieces to swap before real users and real money:
+1. **Database.** Create a MongoDB Atlas cluster (the free tier is enough for a demo) or run MongoDB with authentication, and put the connection string in `MONGODB_URI`. Set up backups. Court slots are protected by a unique index, so the database itself refuses double bookings. Event capacity is checked one order at a time inside a single server process, so run **one** server process.
+2. **Web service** (Render, Railway or similar). Connect the Git repository, build with `npm install`, start with `npm start`, health check `/api/health`, and set:
 
-1. **Database.** Turn on MongoDB authentication and put the connection string in `MONGODB_URI`, and set up backups. Court slots are protected by a unique index, so the database itself refuses double bookings. Event capacity is checked one order at a time inside a single server process: before running several server processes, move MongoDB to a replica set and do that check in a transaction.
-2. **Payments.** fomo deliberately takes no payments. Hosts are responsible for confirming money they receive and for refunds. Have a lawyer check your terms make this clear, and keep the report button prominent so guests can flag hosts who don't confirm or refund.
-3. **SMS and email.** Send the verification code through an SMS provider instead of printing it, and set `NODE_ENV=production` so the code is never returned in API responses.
-4. **Photos.** Replace the generated artwork with real event photography and an image CDN.
-5. **Hosting.** Run behind HTTPS (the session cookie becomes `Secure` automatically when `X-Forwarded-Proto: https` is set by your proxy), set `PUBLIC_URL` for the sitemap, and change or remove the demo accounts in `server/seed/seed.js`.
+   | Variable | Value |
+   | --- | --- |
+   | `NODE_ENV` | `production` |
+   | `HOST` | `0.0.0.0` |
+   | `MONGODB_URI` | your connection string (keep it out of Git) |
+   | `PUBLIC_URL` | the site's address, for example `https://fomo.example.com`; password reset links use it |
+   | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | your own admin login, set **before the first start** |
+   | `FOMO_SHOW_OTP` | `true` only for a class demo, see below |
+
+   The host provides `PORT` and HTTPS. Behind HTTPS the session cookie becomes `Secure` automatically. This setup has not been deployed yet, so try it well before you need it.
+3. **SMS and email.** Without a provider, codes and reset links appear only in the server log, so visitors could not sign up. For a class demo, `FOMO_SHOW_OTP=true` shows the sign-up code on the page. That means phone numbers are not really verified, so connect a provider in `server/lib/notify.js` before real use.
+4. **Uploaded permits** are saved in `server/uploads`. Free hosts erase that folder on every restart; use file storage for real use.
+5. **An existing database keeps its accounts.** If you point production at a database that was filled during development, change the admin password with *Forgot password* first.
 6. **Legal.** Have a Pakistani lawyer review the terms, refund policy and event-permit rules.
 
 ### Settings
@@ -200,8 +271,10 @@ These are the pieces to swap before real users and real money:
 | `HOST` | `127.0.0.1` | Use `0.0.0.0` to open it to your local network |
 | `MONGODB_URI` | `mongodb://127.0.0.1:27017` | MongoDB connection string |
 | `MONGODB_DB` | `fomo` | Database name |
-| `PUBLIC_URL` | `http://localhost:3000` | Used in `sitemap.xml` |
-| `NODE_ENV` | (unset) | `production` hides the verification code from API responses |
+| `PUBLIC_URL` | `http://localhost:3000` | Used in password reset links and `sitemap.xml` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | (unset) | The admin login created on the first start in production |
+| `FOMO_SHOW_OTP` | shown in development only | `true` or `false` forces showing the sign-up code on the page |
+| `NODE_ENV` | (unset) | `production` hides the verification code and skips the demo accounts |
 
 With Node 20.6+ you can put these in a `.env` file (see `.env.example`) and run `npm run start:env`.
 
@@ -210,7 +283,7 @@ With Node 20.6+ you can put these in a `.env` file (see `.env.example`) and run 
 ## Troubleshooting
 
 - **"Port 3000 is already in use"**: another app is using it. Run `PORT=4000 npm start` (PowerShell: `$env:PORT=4000; npm start`).
-- **"Can’t reach MongoDB"** on start: run `brew services start mongodb-community`, then `npm start`.
+- **"Can’t reach MongoDB"** on start: start MongoDB (see [step 1](#1-start-mongodb) for your system), then run `npm start` again.
 - **"Can't reach the fomo server"** in the browser: the server stopped. Run `npm start` again.
 - **Fonts look plain**: the Geist and Bricolage Grotesque fonts load from Google Fonts, so you need an internet connection. Everything else works offline.
 - **Start over with fresh data**: stop the server and run `npm run db:reset`. This erases every account and booking.

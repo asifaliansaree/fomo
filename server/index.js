@@ -12,7 +12,9 @@ const MONGODB_DB = process.env.MONGODB_DB || DEFAULT_DB;
 const shownUri = MONGODB_URI.replace(/\/\/[^@/]*@/, '//***@');
 
 async function main() {
-  const app = await createApp({ mongoUri: MONGODB_URI, dbName: MONGODB_DB, importFile: path.join(__dirname, 'data', 'db.json') });
+  // The old JSON file may hold development accounts, so a production database never starts from it.
+  const importFile = process.env.NODE_ENV === 'production' ? undefined : path.join(__dirname, 'data', 'db.json');
+  const app = await createApp({ mongoUri: MONGODB_URI, dbName: MONGODB_DB, importFile });
   const server = http.createServer((req, res) => {
     app.handle(req, res).catch((err) => {
       console.error(err);

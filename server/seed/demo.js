@@ -13,7 +13,7 @@ const { hashPassword } = require('../lib/auth');
 const { publishedEvents } = require('../lib/domain');
 const { DAY, dayStartPk } = require('../lib/time');
 
-const NAMES = ['Areeba Tariq', 'Hamza Qureshi', 'Mahnoor Javed', 'Bilal Aslam', 'Zoya Rehman', 'Daniyal Shah', 'Hira Naveed', 'Usman Ghani', 'Laiba Saeed', 'Saad Mirza', 'Noor Fatima', 'Taha Siddiqui',
+const NAMES = ['Areeba Tariq', 'Hassan Qureshi', 'Mahnoor Javed', 'Bilal Aslam', 'Zoya Rehman', 'Daniyal Shah', 'Hira Naveed', 'Usman Ghani', 'Laiba Saeed', 'Saad Mirza', 'Noor Fatima', 'Taha Siddiqui',
   'Eman Khalid', 'Rayyan Butt', 'Iqra Anwar', 'Fahad Akram', 'Maryam Yousaf', 'Shayan Abbasi', 'Aiman Riaz', 'Zain Haider'];
 const CHAT = ['Hi everyone, just joined!', 'Is this weekend still on?', 'Yes, same place as last time.', 'I can bring one more person.', 'What time are we meeting?', 'See you all there.'];
 const TABLES = ['users', 'memberships', 'joinRequests', 'messages', 'bookings', 'events'];
