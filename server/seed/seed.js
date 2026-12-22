@@ -5,11 +5,24 @@ const data = require('./seed-data');
 const { hashPassword } = require('../lib/auth');
 const { DAY } = require('../lib/time');
 
-/** Demo accounts for local development. Change or remove them before any real deployment. */
+/**
+ * Demo accounts for local development. With NODE_ENV=production the member is left out, and the admin gets
+ * ADMIN_PASSWORD, or a random password that is printed once in the server log.
+ */
 const DEMO_USERS = [
   { email: 'admin@fomo.pk', password: 'admin12345', name: 'Trust Team', phone: '03000000000', role: 'admin', city: 'islamabad', interests: ['community'] },
   { email: 'demo@fomo.pk', password: 'demo12345', name: 'Ayan Malik', phone: '03111111111', role: 'member', city: 'islamabad', interests: ['sports', 'music', 'outdoors'] }
 ];
+
+function startingAccounts() {
+  if (process.env.NODE_ENV !== 'production') return DEMO_USERS;
+  const admin = { ...DEMO_USERS[0], email: (process.env.ADMIN_EMAIL || DEMO_USERS[0].email).toLowerCase(), password: process.env.ADMIN_PASSWORD };
+  if (!admin.password) {
+    admin.password = crypto.randomBytes(9).toString('base64url');
+    console.log(`[setup] Admin account ${admin.email} created with password ${admin.password}  (shown only now; set ADMIN_PASSWORD to choose your own)`);
+  }
+  return [admin];
+}
 
 /** The starting content, in the same shape as the old JSON file, so seeding and importing share one path. */
 function buildSeed() {
@@ -20,7 +33,7 @@ function buildSeed() {
     events: data.events.map((e) => ({ ...e, status: 'published', source: 'seed' })),
     crews: data.crews.map((c) => ({ ...c, status: 'published', ownerId: null })),
     venues: data.venues,
-    users: DEMO_USERS.map((u) => ({
+    users: startingAccounts().map((u) => ({
       id: 'u_' + crypto.randomBytes(6).toString('hex'),
       email: u.email, name: u.name, phone: u.phone, passwordHash: hashPassword(u.password), role: u.role, city: u.city, interests: u.interests,
       phoneVerified: true, idVerified: u.role === 'admin', saved: [],
