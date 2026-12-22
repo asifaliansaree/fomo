@@ -1,5 +1,7 @@
 # fomo
 
+Repository: https://github.com/asifaliansaree/fomo
+
 **Your city. Your people. Your next story.**
 
 fomo is a free platform for things to do in Islamabad and Rawalpindi: discover what's on near you, join interest-based crews, book sports courts, and list your own events. Every account can both join plans and host them. fomo never handles money: guests pay hosts directly (JazzCash, Easypaisa, Raast, bank transfer or cash) and the host confirms the payment, Airbnb-style but with no money passing through the platform.
