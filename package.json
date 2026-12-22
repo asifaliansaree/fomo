@@ -13,6 +13,8 @@
     "start:env": "node --env-file=.env server/index.js",
     "dev": "node --watch server/index.js",
     "seed": "node server/seed/seed.js",
+    "demo": "node server/seed/demo.js",
+    "demo:remove": "node server/seed/demo.js --remove",
     "test": "node --test",
     "db:reset": "node server/seed/seed.js --reset"
   },
