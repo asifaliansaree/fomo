@@ -66,7 +66,7 @@ export function viewHome() {
       <h2 class="display h-lg">Good plans. <em>Real people.</em></h2>
       <p class="lede mt-14">Going out with new people works when you know who they are, who you’re paying and what happens if plans change.</p>
       <div class="trust-list">${[
-        ['shield', 'Verified hosts and venues', 'CNIC or business registration plus a selfie, reviewed by our team. No badge until it passes.'],
+        ['shield', 'Verified hosts and venues', 'The badge appears only after the admin has checked who they are. Everyone else is labelled “Not yet verified”.'],
         ['money', 'No platform fees', 'The price on the listing is what you pay the host. fomo takes no cut from anyone.'],
         ['refund', 'Refund rules up front', 'Each listing shows the host’s cancellation rule before you reserve.'],
         ['chat', 'Chat without your number', 'Crew chat is for members only, and phone numbers are hidden automatically.'],
