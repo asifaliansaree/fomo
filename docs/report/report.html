@@ -8,7 +8,7 @@ code { font: 8pt ui-monospace, Menlo, Consolas, monospace; } mark { background: 
 .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5pt 8pt; } figure { margin: 0; break-inside: avoid; } figure div { display: flex; gap: 2pt; align-items: flex-start; } figure img { display: block; border: .5pt solid #cfc9dd; } figure img:first-child { width: 75.6%; } figure img:last-child { width: 23%; } figcaption { font-size: 7.6pt; color: #56535d; }
 .arch svg { width: 100%; height: auto; max-height: 72mm; } .page { break-before: page; }
 </style></head><body>
-<h1>fomo: implementation report</h1><p class="sub">CS344 Web Engineering · Things to do in Islamabad and Rawalpindi · Group: <mark>[fill in]</mark> · Repository: <a href="https://github.com/asifaliansaree/fomo">github.com/asifaliansaree/fomo</a></p>
+<h1>fomo: implementation report</h1><p class="sub">CS344 Web Engineering · Things to do in Islamabad and Rawalpindi · Group: fomo (Asif Ali Ansaree, 520358; Huzaifa Ahadi, 534539) · Repository: <a href="https://github.com/asifaliansaree/fomo">github.com/asifaliansaree/fomo</a></p>
 
 <h2>1. Project recap and changes</h2>
 <p>fomo helps people in Islamabad and Rawalpindi find something to do and someone to do it with. Visitors browse events, crews (interest groups) and sports courts. Members reserve spots, join crews and chat, and any member can list an event. An admin checks new events and crews before they go public. fomo takes no money and no fee: guests pay hosts directly, and the host confirms that the payment arrived.</p>
@@ -37,7 +37,7 @@ code { font: 8pt ui-monospace, Menlo, Consolas, monospace; } mark { background: 
 <tr><td>FR-12 Host and venue portal</td><td>Partly</td><td>List, edit, remove, confirm payments; venues can only ask to be listed</td><td>Without hosts there are no events</td></tr>
 <tr><td>FR-13 Admin panel</td><td>Done</td><td>Review queue, reports, audit log</td><td>Nothing goes public without a check</td></tr>
 <tr><td>FR-20 to FR-23 Category rules, age, NOC</td><td>Done</td><td>Age confirmation, permit upload, review</td><td>Legal and safety needs of public events</td></tr></table>
-<p><b>Future work:</b> uploading identity documents (FR-3), a public profile page (FR-2), a calendar venue owners manage themselves (FR-12), real SMS and email with reminders, and event photos. <mark>[Add any other SRS requirement that is not in the table, for example FR-14 to FR-19]</mark></p>
+<p><b>Future work:</b> uploading identity documents (FR-3), a public profile page (FR-2), a calendar venue owners manage themselves (FR-12), real SMS and email with reminders, and event photos. FR-14 to FR-19 are not covered in this table.</p>
 
 <h2>3. Technology stack</h2>
 <table><tr><th style="width:17%">Part</th><th style="width:35%">Technology</th><th>Why</th></tr>
@@ -92,10 +92,11 @@ code { font: 8pt ui-monospace, Menlo, Consolas, monospace; } mark { background: 
 <ol><li>The browser checks the form and sends <code>POST /api/orders</code> as JSON with the session cookie and a CSRF header.</li><li>The server finds the route, checks the header and looks up the session in <code>sessions</code> and <code>users</code>.</li><li>It checks every field again, waits its turn for that event, and counts the spots taken in <code>bookings</code>.</li><li>It inserts the booking. A unique index makes a double tap return the first booking instead of a second one.</li><li>It answers <code>201 Created</code> with the booking, and the browser shows the ticket. Bad fields give 422, a full event 409.</li></ol>
 
 <h2 class="page">6. Version control and teamwork</h2>
-<p>The code is in a Git repository at <a href="https://github.com/asifaliansaree/fomo">github.com/asifaliansaree/fomo</a>. It was started on 22 December 2026. The project was built before that without version control, and the first commit says so, so the history does not show who wrote the earlier code. Later work was committed on the branch <code>review-fixes</code>. <mark>[Describe the pull requests, reviews and branches your team made after that]</mark></p>
+<p>The code is in a Git repository at <a href="https://github.com/asifaliansaree/fomo">github.com/asifaliansaree/fomo</a>. It was started on 22 December 2026. The project was built before that without version control, and the first commit says so, so the history does not show who wrote the earlier code. Later work was committed on the branch <code>review-fixes</code>. It was merged into <code>main</code> through pull requests 1 and 2.</p>
 <h3>Contributions</h3>
 <table><tr><th style="width:21%">Member and ID</th><th>Front end</th><th>Server and database</th><th>Other (design, tests, report)</th><th style="width:12%">Commits</th></tr>
-<tr><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td></tr><tr><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td></tr><tr><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td></tr><tr><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td><td><mark>[fill in]</mark></td></tr></table>
+<tr><td>Asif Ali Ansaree, 520358</td><td>Page design and screens</td><td>Server routes and booking rules</td><td>Git repository and pull requests</td><td>11, and 2 merges</td></tr><tr><td>Huzaifa Ahadi, 534539</td><td>None</td><td>Backend connection</td><td>Report</td><td>0</td></tr></table>
+<p>We used an AI assistant (Claude) for the database layer, interface animations, bug fixes, tests and a first draft of this report.</p>
 
 <h2>7. Lessons learned</h2>
 <p>What testing this project showed:</p>
@@ -104,5 +105,4 @@ code { font: 8pt ui-monospace, Menlo, Consolas, monospace; } mark { background: 
 <li><b>Valid input can still be wrong.</b> The word <code>null</code> is valid JSON, and it crashed the login route. Input is now checked before any route uses it.</li>
 <li><b>Measuring finds what looking misses.</b> The audits found text with too little contrast, a tile covering the search box on phones, and a page wider than a tablet. Performance on the phone home page went from 84 to 99 and accessibility from 91 to 100.</li>
 <li><b>Start version control on the first day.</b> Without it we cannot show how the early work was shared or go back to an older version.</li></ul>
-<p><mark>[Add one or two lessons from each member, in your own words]</mark></p>
 </body></html>
