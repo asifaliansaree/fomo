@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { HttpError } = require('./validate');
 
 const SECURITY_HEADERS = {
@@ -21,9 +22,13 @@ const SECURITY_HEADERS = {
   ].join('; ')
 };
 
+const acceptsGzip = (req) => /\bgzip\b/.test(String((req && req.headers['accept-encoding']) || ''));
+
 function sendJson(res, status, body, headers = {}) {
-  const payload = JSON.stringify(body);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...SECURITY_HEADERS, ...headers });
+  let payload = Buffer.from(JSON.stringify(body));
+  const head = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding', ...SECURITY_HEADERS, ...headers };
+  if (payload.length > 1400 && acceptsGzip(res.req)) { payload = zlib.gzipSync(payload); head['Content-Encoding'] = 'gzip'; }
+  res.writeHead(status, head);
   res.end(payload);
 }
 
@@ -93,6 +98,16 @@ function decodePart(s) {
   return out;
 }
 
+/** Compressed copies of static files, kept until the file changes. Text shrinks to about a quarter. */
+const zipCache = new Map();
+function zipped(file, buf) {
+  const old = zipCache.get(file);
+  if (old && old.raw.equals(buf)) return old.gz;
+  const gz = zlib.gzipSync(buf);
+  zipCache.set(file, { raw: buf, gz });
+  return gz;
+}
+
 /** Serves files from publicDir. Paths without an extension fall back to index.html (client-side routing). */
 function serveStatic(publicDir, req, res) {
   let rel = decodePart(req.url.split('?')[0]);
@@ -109,7 +124,12 @@ function serveStatic(publicDir, req, res) {
     }
     const type = TYPES[path.extname(target)] || 'application/octet-stream';
     const cache = type.startsWith('text/html') ? 'no-cache' : 'public, max-age=300';
-    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache, ...SECURITY_HEADERS });
+    const head = { 'Content-Type': type, 'Cache-Control': cache, ...SECURITY_HEADERS };
+    if (/^(text|application|image\/svg)/.test(type)) {
+      head.Vary = 'Accept-Encoding';
+      if (acceptsGzip(req)) { buf = zipped(target, buf); head['Content-Encoding'] = 'gzip'; }
+    }
+    res.writeHead(200, head);
     res.end(req.method === 'HEAD' ? undefined : buf);
   });
 }
