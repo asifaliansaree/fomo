@@ -7,7 +7,7 @@
 <rect class="i" x="38" y="170" width="204" height="40" rx="8"/><text class="t" x="50" y="195">actions.js, forms.js</text>
 <rect class="i" x="38" y="218" width="204" height="40" rx="8"/><text class="t" x="50" y="243">core/api.js (every request)</text>
 <rect class="b" x="380" y="30" width="270" height="250" rx="14"/><text class="h" x="398" y="58">Server: Node.js</text>
-<rect class="i" x="398" y="74" width="234" height="40" rx="8"/><text class="t" x="410" y="99">app.js: routing, CSRF header, session, role</text>
+<rect class="i" x="398" y="74" width="234" height="40" rx="8"/><text class="t" x="410" y="99">app.js: routes, CSRF, session, role</text>
 <rect class="i" x="398" y="122" width="234" height="40" rx="8"/><text class="t" x="410" y="147">routes/: auth, bookings, crews, host…</text>
 <rect class="i" x="398" y="170" width="234" height="40" rx="8"/><text class="t" x="410" y="195">lib/validate.js, lib/domain.js (rules)</text>
 <rect class="i" x="398" y="218" width="234" height="40" rx="8"/><text class="t" x="410" y="243">lib/db.js (official mongodb driver)</text>
