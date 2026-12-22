@@ -1,0 +1,22 @@
+{
+  "name": "fomo",
+  "version": "1.0.0",
+  "description": "fomo: events, crews and sports-court booking for Islamabad and Rawalpindi. Node.js server with MongoDB plus a vanilla JS web app.",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "start:env": "node --env-file=.env server/index.js",
+    "dev": "node --watch server/index.js",
+    "seed": "node server/seed/seed.js",
+    "test": "node --test",
+    "db:reset": "node server/seed/seed.js --reset"
+  },
+  "dependencies": {
+    "mongodb": "^7.10.1"
+  }
+}

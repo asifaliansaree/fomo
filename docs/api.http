@@ -1,0 +1,54 @@
+### fomo API examples
+### Open in VS Code with the "REST Client" extension and click "Send Request" above any call.
+### Start the server first: npm start
+
+@base = http://localhost:3000
+
+### Health check
+GET {{base}}/api/health
+
+### Everything the app loads on start
+GET {{base}}/api/bootstrap
+
+### Court availability for a date. Change the date to today or up to 13 days ahead (YYYY-MM-DD).
+GET {{base}}/api/availability?date=2026-10-15
+
+### Log in as the demo member (the session cookie is kept for the next calls)
+POST {{base}}/api/auth/login
+Content-Type: application/json
+X-Fomo-Client: web
+
+{ "email": "demo@fomo.pk", "password": "demo12345" }
+
+### Who am I?
+GET {{base}}/api/auth/me
+
+### Hold a court slot for 10 minutes. Use the same date and an hour that showed "open".
+POST {{base}}/api/holds
+Content-Type: application/json
+X-Fomo-Client: web
+
+{ "venueId": "court-nine", "court": 0, "date": "2026-10-15", "hour": 8 }
+
+### Pay for an event (mock provider)
+POST {{base}}/api/orders
+Content-Type: application/json
+X-Fomo-Client: web
+
+{
+  "idempotencyKey": "my-first-order-001",
+  "type": "event",
+  "eventId": "creative-pottery",
+  "tierId": "seat",
+  "qty": 1,
+  "name": "Ayan Malik",
+  "phone": "03111111111",
+  "email": "demo@fomo.pk",
+  "method": "jazzcash"
+}
+
+### My bookings
+GET {{base}}/api/me/bookings
+
+### Try a staff-only route as a member (expect 403)
+GET {{base}}/api/admin/queue
