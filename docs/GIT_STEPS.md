@@ -7,7 +7,7 @@ The repository on this computer starts on 22 December 2026. The project was buil
 Create an **empty** repository on GitHub (no README, no licence) and copy its address. Then, in this folder:
 
 ```bash
-git remote add origin https://github.com/YOUR-NAME/fomo.git
+git remote add origin https://github.com/asifaliansaree/fomo.git
 ```
 
 ```bash
@@ -19,7 +19,7 @@ On GitHub, open a pull request from `review-fixes` into `main`, ask a teammate t
 ## Every member, on their own computer
 
 ```bash
-git clone https://github.com/YOUR-NAME/fomo.git
+git clone https://github.com/asifaliansaree/fomo.git
 ```
 
 Check that your name and email are yours. The email must be the one on your GitHub account, or the commits won't count as yours.
