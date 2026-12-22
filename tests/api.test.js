@@ -505,3 +505,13 @@ test('broken input gets a clear 400 or 422, never a server error', async () => {
     }
   }
 });
+
+test('privacy settings: initials show in a crew only while the profile is public', async () => {
+  const call = client();
+  await signUp(call, 'private@test.pk');
+  const crew = (await call('POST', '/api/crews', crewForm('Privacy Walkers', 'Public'))).data.crew;
+  assert.deepEqual(crew.faces, ['TU']);
+  assert.equal((await call('PATCH', '/api/me/prefs', { publicProfile: false })).data.prefs.publicProfile, false);
+  const after = (await call('POST', `/api/crews/${crew.id}/join`)).data.crew;
+  assert.deepEqual([after.faces, after.members], [[], 1], 'still counted, no longer shown');
+});

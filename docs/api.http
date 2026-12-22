@@ -10,8 +10,8 @@ GET {{base}}/api/health
 ### Everything the app loads on start
 GET {{base}}/api/bootstrap
 
-### Court availability for a date. Change the date to today or up to 13 days ahead (YYYY-MM-DD).
-GET {{base}}/api/availability?date=2026-10-15
+### Court availability for tomorrow
+GET {{base}}/api/availability?date={{$localDatetime "YYYY-MM-DD" 1 d}}
 
 ### Log in as the demo member (the session cookie is kept for the next calls)
 POST {{base}}/api/auth/login
@@ -23,14 +23,14 @@ X-Fomo-Client: web
 ### Who am I?
 GET {{base}}/api/auth/me
 
-### Hold a court slot for 10 minutes. Use the same date and an hour that showed "open".
+### Hold a court slot for 10 minutes: tomorrow at 8 AM (409 if someone has it)
 POST {{base}}/api/holds
 Content-Type: application/json
 X-Fomo-Client: web
 
-{ "venueId": "court-nine", "court": 0, "date": "2026-10-15", "hour": 8 }
+{ "venueId": "court-nine", "court": 0, "date": "{{$localDatetime "YYYY-MM-DD" 1 d}}", "hour": 8 }
 
-### Pay for an event (mock provider)
+### Reserve a paid event (201, status awaiting_payment). Send it twice: the same booking comes back.
 POST {{base}}/api/orders
 Content-Type: application/json
 X-Fomo-Client: web
@@ -43,8 +43,7 @@ X-Fomo-Client: web
   "qty": 1,
   "name": "Ayan Malik",
   "phone": "03111111111",
-  "email": "demo@fomo.pk",
-  "method": "jazzcash"
+  "email": "demo@fomo.pk"
 }
 
 ### My bookings
@@ -52,3 +51,10 @@ GET {{base}}/api/me/bookings
 
 ### Try a staff-only route as a member (expect 403)
 GET {{base}}/api/admin/queue
+
+### Broken input (expect 400)
+POST {{base}}/api/auth/login
+Content-Type: application/json
+X-Fomo-Client: web
+
+null
