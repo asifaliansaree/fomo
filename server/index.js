@@ -1,6 +1,11 @@
 'use strict';
+const fs = require('fs');
 const http = require('http');
 const path = require('path');
+// Settings from .env, if there is one. Loaded first, because the files below read them. Real environment variables win.
+const envFile = path.join(__dirname, '..', '.env');
+if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
+
 const { createApp } = require('./app');
 const { DEFAULT_URI, DEFAULT_DB } = require('./lib/db');
 
@@ -52,7 +57,7 @@ async function main() {
       console.log('    trust team   admin@fomo.pk / admin12345');
       console.log('');
     }
-    console.log(app.emailConnected ? '  Emails (reminders, password reset links) are sent for real. Sign-up codes are printed here.' : '  Sign-up codes, reminders and password reset links are printed here, standing in for SMS and email.');
+    for (const [name, on] of [['Emails', app.notify.emailConnected], ['Texts', app.notify.smsConnected]]) console.log(`  ${name.padEnd(8)}${on ? 'sent for real' : 'not connected: printed here instead'}`);
     console.log('  Press Ctrl+C to stop.');
     console.log('');
   });

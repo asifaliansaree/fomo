@@ -28,8 +28,8 @@ document.addEventListener('submit', async (e) => {
       $('#newsMsg').className = 'fhint'; $('#newsMsg').textContent = d.message; return;
     }
     if (kind === 'signup') {
-      const body = { name: F(f, 'name').value, email: F(f, 'email').value, phone: F(f, 'phone').value, password: F(f, 'password').value, city: F(f, 'city').value, interests: $$('input[name="interests"]:checked', f).map((i) => i.value), age16: F(f, 'age16').checked, terms: F(f, 'terms').checked };
-      S.signDraft = { name: body.name, email: body.email, phone: body.phone, interests: body.interests };
+      const body = { name: F(f, 'name').value, contact: F(f, 'contact').value, password: F(f, 'password').value, city: F(f, 'city').value, interests: $$('input[name="interests"]:checked', f).map((i) => i.value), age16: F(f, 'age16').checked, terms: F(f, 'terms').checked };
+      S.signDraft = { name: body.name, contact: body.contact, interests: body.interests };
       const d = await busy(btn, () => API.post('/api/auth/signup', body), 'Sending code…');
       S.otp = d; render(); setTimeout(() => { const o = $('#otp'); if (o) o.focus(); }, 30); return;
     }
@@ -40,13 +40,13 @@ document.addEventListener('submit', async (e) => {
       nav(nextPath() || '/account'); return;
     }
     if (kind === 'login') {
-      const d = await busy(btn, () => API.post('/api/auth/login', { email: F(f, 'email').value, password: F(f, 'password').value }), 'Logging in…');
+      const d = await busy(btn, () => API.post('/api/auth/login', { contact: F(f, 'contact').value, password: F(f, 'password').value }), 'Logging in…');
       await refreshBoot(); S.me = d.me;
       toast(`Welcome back, ${S.me.name.split(' ')[0]}`, 'check');
       nav(nextPath() || '/account'); return;
     }
     if (kind === 'forgot') {
-      const d = await busy(btn, () => API.post('/api/auth/forgot', { email: F(f, 'email').value }), 'Sending…');
+      const d = await busy(btn, () => API.post('/api/auth/forgot', { contact: F(f, 'contact').value }), 'Sending…');
       $('#fg-done').innerHTML = alertBox('info', 'info', esc(d.message)); return;
     }
     if (kind === 'reset') {

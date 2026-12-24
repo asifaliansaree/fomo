@@ -24,6 +24,22 @@ async function removeDemo(db) {
   return n;
 }
 
+/** FOMO_DEMO=true: a public class demo, with sample activity and a member account anyone can use. */
+const isDemo = () => process.env.FOMO_DEMO === 'true';
+/** Puts the shared demo member back if it was deleted, and fresh activity once the old plans have passed. */
+async function keepDemo(db, now = Date.now()) {
+  const { DEMO_USERS } = require('./seed');
+  const { password, ...member } = DEMO_USERS.find((u) => u.role === 'member');
+  const missing = !await db.users.has({ email: member.email });
+  if (missing) {
+    await db.users.add({
+      ...member, id: 'u_' + crypto.randomBytes(6).toString('hex'), passwordHash: hashPassword(password), phoneVerified: true, idVerified: false, saved: [],
+      prefs: { publicProfile: true, showAttendance: false, reminders: false }, createdAt: now
+    });
+  }
+  if (missing || !await db.bookings.has({ demo: true, whenTs: { $gt: now } })) await addDemo(db, now);
+}
+
 async function addDemo(db, now = Date.now()) {
   await removeDemo(db);
   const id = (prefix) => `${prefix}_demo${crypto.randomBytes(6).toString('hex')}`;
@@ -85,7 +101,7 @@ async function addDemo(db, now = Date.now()) {
   return Object.fromEntries(await Promise.all(TABLES.map(async (t) => [t, await db[t].count({ demo: true })])));
 }
 
-module.exports = { addDemo, removeDemo };
+module.exports = { addDemo, removeDemo, isDemo, keepDemo };
 
 if (require.main === module) {
   (async () => {

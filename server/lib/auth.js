@@ -74,6 +74,14 @@ async function destroySession(db, req) {
   if (token) await db.sessions.remove({ tokenHash: sha256(token) });
 }
 
+/** The account behind an email or phone. Older accounts could share a number, so a phone counts only if one account has it. */
+async function findByContact(db, { email, phone } = {}) {
+  if (email) return db.users.get({ email });
+  if (!phone) return null;
+  const list = await db.users.list({ phone: { $in: [phone, phone.replace(/^0/, '+92')] } }, { limit: 2 });
+  return list.length === 1 ? list[0] : list.find((u) => u.phoneLogin) || null;
+}
+
 /** What the browser is allowed to see about the signed-in user. */
 async function publicMe(db, u) {
   if (!u) return null;
@@ -81,12 +89,13 @@ async function publicMe(db, u) {
   return {
     id: u.id,
     name: u.name,
-    email: u.email,
-    phone: u.phone,
+    email: u.email || null,
+    phone: u.phone || null,
     city: u.city,
     interests: u.interests,
     role: u.role,
     phoneVerified: !!u.phoneVerified,
+    emailVerified: !!u.emailVerified,
     idVerified: !!u.idVerified,
     saved: u.saved || [],
     joined: joined.map((m) => m.crewId),
@@ -99,5 +108,5 @@ async function publicMe(db, u) {
 
 module.exports = {
   SESSION_COOKIE, hashPassword, verifyPassword, sha256, randomToken, randomId, otpCode,
-  parseCookies, sessionCookie, clearCookie, createSession, userFromRequest, destroySession, publicMe
+  parseCookies, sessionCookie, clearCookie, createSession, userFromRequest, destroySession, findByContact, publicMe
 };

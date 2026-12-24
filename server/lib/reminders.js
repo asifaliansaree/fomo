@@ -16,6 +16,7 @@ function whenText(ts) {
 function reminderEmail(user, b, siteUrl) {
   return {
     subject: `Reminder: ${b.title}, ${whenText(b.whenTs)}`,
+    text: `fomo reminder: ${b.title}, ${whenText(b.whenTs)}, ${b.place}. Ref ${b.ref}. ${siteUrl}/account/bookings`,
     message: [
       `Hi ${user.name},`, '',
       'Your plan is coming up:', '',
@@ -28,7 +29,7 @@ function reminderEmail(user, b, siteUrl) {
 }
 
 /**
- * Emails everyone whose plan starts within 24 hours, once per booking. Runs every minute.
+ * Emails everyone (or texts them, if they signed up with a number) whose plan starts within 24 hours, once per booking. Runs every minute.
  * Skipped: unpaid and cancelled bookings, people who switched reminders off, and plans booked with less than
  * 24 hours to go. If the server was off at the 24-hour mark, the reminder goes out when it is back.
  */
@@ -49,7 +50,7 @@ async function sendReminders(db, notify, now = Date.now()) {
     const mine = await db.bookings.change({ ref: b.ref, status: b.status, remindedAt: null }, { $set: { remindedAt: now }, $inc: { reminderTries: 1 } });
     if (!mine) continue;
     const mail = reminderEmail(user, b, notify.siteUrl);
-    try { await notify.email(user.email, mail.message, mail.subject); sent++; } catch (err) {
+    try { await (user.email ? notify.email(user.email, mail.message, mail.subject) : notify.sms(user.phone, mail.text)); sent++; } catch (err) {
       console.error(`[reminder] ${b.ref} could not be sent: ${err.message}`);
       await db.bookings.change({ ref: b.ref }, { $set: { remindedAt: null, reminderRetryAt: now + RETRY_MS * mine.reminderTries } }); // wait longer each time
     }

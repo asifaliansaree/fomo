@@ -1,11 +1,12 @@
 # Test table
 
 Run on 22 December 2026 (reminders added on 24 December) with Node.js 24.21 and MongoDB Community 9.0.9 on macOS.
-**A** = covered by the automated suite (`npm test`, 29 of 29 passed). **B** = done step by step in Chrome against a separate test database.
+**A** = covered by the automated suite (`npm test`, 34 of 34 passed). **B** = done step by step in Chrome against a separate test database.
 
 | SRS | What was tested | Steps | Expected | Actual | Result | How |
 | --- | --- | --- | --- | --- | --- | --- |
 | FR-1 | Sign up with a code | Fill in the form, enter the 6-digit code | Account created, signed in | 201, “Hi, …” page opens | Pass | A, B |
+| FR-1 | Code goes to the email or number used | Sign up once with an email, once with a number | One message each, to the right place; log in with either | Same; +92 and 0 count as the same number | Pass | A, B |
 | FR-1 | Wrong code, bad fields | Send a wrong code; send short name, bad email, no interests | 422 with a message for each field | 422, 7 field errors | Pass | A |
 | FR-1 | Log in | Right and wrong password | 200 / 401 | 200 / 401 | Pass | A, B |
 | FR-1 | Reset a forgotten password | Ask for a link, open it, set a new password, reuse the link | New password works, old one and old sessions don't, link works once | 200, then 401 for the old password and 410 for the reused link | Pass | A, B |

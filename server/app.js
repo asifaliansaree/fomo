@@ -6,6 +6,8 @@ const { HttpError } = require('./lib/validate');
 const { PAY_WINDOW_MS } = require('./lib/domain');
 const { prepare } = require('./seed/seed');
 const { createNotify } = require('./lib/notify');
+const { createPlaceNames } = require('./lib/place-name');
+const { isDemo, keepDemo } = require('./seed/demo');
 const { sendReminders } = require('./lib/reminders');
 const { sendJson, sendError, readJson, decodePart, serveStatic, SECURITY_HEADERS } = require('./lib/http');
 
@@ -30,8 +32,8 @@ async function createApp(options = {}) {
     routes.push({ method, re, keys, handler, opts });
   }
 
-  const siteUrl = (process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
-  const deps = { store, route, uploadsDir, publicDir, siteUrl, notify: options.notify || createNotify({ siteUrl }) };
+  const siteUrl = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
+  const deps = { store, route, uploadsDir, publicDir, siteUrl, notify: options.notify || createNotify({ siteUrl }), placeName: options.placeName || createPlaceNames() };
   require('./routes/public')(deps);
   require('./routes/auth')(deps);
   require('./routes/me')(deps);
@@ -54,8 +56,10 @@ async function createApp(options = {}) {
     ]);
   }
   await housekeeping();
+  if (isDemo()) await keepDemo(db);
   const remind = (now) => sendReminders(db, deps.notify, now);
   const everyMinute = () => {
+    if (isDemo()) keepDemo(db).catch((err) => console.error('[demo]', err.message));
     housekeeping().catch((err) => console.error('[housekeeping]', err.message));
     remind().catch((err) => console.error('[reminder]', err.message));
   };
@@ -99,7 +103,8 @@ async function createApp(options = {}) {
     const ctx = {
       req, res, params, body, user, db,
       query: Object.fromEntries(url.searchParams),
-      ip: req.socket.remoteAddress || 'unknown',
+      // Behind a host's proxy every visitor shares one address; the host names the header that holds the real one.
+      ip: (process.env.CLIENT_IP_HEADER && req.headers[process.env.CLIENT_IP_HEADER.toLowerCase()]) || req.socket.remoteAddress || 'unknown',
       secure: req.headers['x-forwarded-proto'] === 'https' || !!req.socket.encrypted,
       headers: {}
     };
@@ -109,7 +114,7 @@ async function createApp(options = {}) {
     return sendJson(res, status, out === undefined ? { ok: true } : out, ctx.headers);
   }
 
-  return { handle, store, origin, housekeeping, remind, emailConnected: !!deps.notify.emailConnected, close: () => { clearInterval(sweep); return store.close(); } };
+  return { handle, store, origin, housekeeping, remind, notify: deps.notify, close: () => { clearInterval(sweep); return store.close(); } };
 }
 
 module.exports = { createApp };

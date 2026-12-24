@@ -109,7 +109,7 @@ function weekGlance(week) {
 /** "Near you": sorted by distance once the person shares a location, otherwise a prompt to do so. */
 function nearSection() {
   if (!S.loc) {
-    return `<section class="near-cta" aria-label="Plans near you"><span class="nc-ic">${ic('pin')}</span><div><b class="h-sm">What’s happening near you?</b><p class="muted m-4-0-0">Share your location and we’ll put the closest plans and courts first. It stays in your browser.</p></div><div class="row-wrap"><button class="btn btn-primary btn-sm" data-act="loc-ask">${ic('pin')}Use my location</button><button class="btn btn-ghost btn-sm" data-act="loc-pick">Pick my area</button></div></section>`;
+    return `<section class="near-cta" aria-label="Plans near you"><span class="nc-ic">${ic('pin')}</span><div><b class="h-sm">What’s happening near you?</b><p class="muted m-4-0-0">Share your location and we’ll put the closest plans and courts first. We don’t store it.</p></div><div class="row-wrap"><button class="btn btn-primary btn-sm" data-act="loc-ask">${ic('pin')}Use my location</button><button class="btn btn-ghost btn-sm" data-act="loc-pick">Pick my area</button></div></section>`;
   }
   const evs = S.boot.events.filter((e) => e.off <= 13).sort((a, b) => distOf(a) - distOf(b) || a.ts - b.ts).slice(0, 4);
   const vs = S.boot.venues.slice().sort((a, b) => distOf(a) - distOf(b)).slice(0, 3);

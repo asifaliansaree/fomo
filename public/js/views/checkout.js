@@ -28,8 +28,8 @@ export function viewCheckout() {
     const p = S.me;
     main = `<form class="box form-grid" data-form="co-details" novalidate><h2 class="h-sm full">Who’s ${co.type === 'venue' ? 'booking' : 'going'}?</h2>
       ${field('cd-name', 'Name on the booking', `<input id="cd-name" class="field" name="name" value="${esc(co.name || p.name)}" autocomplete="name">`)}
-      ${field('cd-phone', 'Mobile', `<input id="cd-phone" class="field" type="tel" name="phone" value="${esc(co.phone || p.phone)}" autocomplete="tel">`, '', 'Shared with the host so they can match your payment.')}
-      ${field('cd-email', 'Email for the confirmation', `<input id="cd-email" class="field" type="email" name="email" value="${esc(co.email || p.email)}">`, 'full')}
+      ${field('cd-phone', 'Mobile', `<input id="cd-phone" class="field" type="tel" name="phone" value="${esc(co.phone || p.phone || '')}" autocomplete="tel">`, '', 'Shared with the host so they can match your payment.')}
+      ${field('cd-email', 'Email for the confirmation', `<input id="cd-email" class="field" type="email" name="email" value="${esc(co.email || p.email || '')}">`, 'full')}
       ${co.age ? `<label class="check full"><input type="checkbox" name="ageConfirmed" id="cd-ageConfirmed"> Everyone on this booking is ${co.age} or older and will bring a CNIC or B-form.</label><div class="full" id="cd-ageConfirmed-msg"></div>` : ''}
       ${free ? '' : `<label class="check full"><input type="checkbox" name="policy" id="cd-policy"> I’ll pay the host within 24 hours, and I’ve read their refund rule: ${esc(S.boot.refundPolicies[co.refund])}</label><div class="full" id="cd-policy-msg"></div>`}
       <div class="full" id="cd-err" aria-live="polite"></div>

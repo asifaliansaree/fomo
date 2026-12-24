@@ -65,6 +65,7 @@ export async function busy(btn, fn, label = 'Working…') {
 export async function refreshBoot() { await loadBoot(); }
 
 export const ACT = {
+  'demo-login': (el) => { const f = el.closest('form'); F(f, 'contact').value = 'demo@fomo.pk'; F(f, 'password').value = 'demo12345'; f.requestSubmit(); },
   'loc-ask': (el) => { closeMenu(); closeLayer(); askLocation(el); },
   'loc-pick': () => { closeMenu(); openAreaPicker(); },
   'loc-area': (el) => {
@@ -73,7 +74,7 @@ export const ACT = {
     closeLayer(); toast(`Showing plans near ${el.dataset.area} first`, 'pin'); render({ scroll: false });
   },
   'loc-off': () => { closeMenu(); setLoc(null); localSet('loc', null); toast('Near me is off', 'pin'); render({ scroll: false }); },
-  'loc-menu': (el) => toggleMenu(el, `<p class="eyebrow p-8-12-4">Sorting by distance from <b>${esc(locLabel())}</b></p><button role="menuitem" data-act="loc-ask">Update to my current location</button><button role="menuitem" data-act="loc-pick">Choose an area instead</button><a role="menuitem" href="/discover?sort=near">See all plans by distance</a><hr><button role="menuitem" data-act="loc-off">Turn off near me</button>`),
+  'loc-menu': (el) => toggleMenu(el, `<p class="eyebrow p-8-12-4">${S.loc.live ? 'Following your location · near' : 'Sorting by distance from'} <b>${esc(locLabel())}</b></p><button role="menuitem" data-act="loc-ask">Update to my current location</button><button role="menuitem" data-act="loc-pick">Choose an area instead</button><a role="menuitem" href="/discover?sort=near">See all plans by distance</a><hr><button role="menuitem" data-act="loc-off">Turn off near me</button>`),
   'loc-menu-inline': () => openAreaPicker(),
   copy: async (el) => {
     try { await navigator.clipboard.writeText(el.dataset.text); const old = el.textContent; el.textContent = 'Copied'; setTimeout(() => { if (el.isConnected) el.textContent = old; }, 1400); } catch (e) { toast('Couldn’t copy. Select it and copy by hand.', 'alert'); }

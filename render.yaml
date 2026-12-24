@@ -1,0 +1,30 @@
+# Render Blueprint: https://dashboard.render.com → New → Blueprint → pick this repository.
+# Render asks for the values marked "sync: false"; they are never kept in Git.
+services:
+  - type: web
+    name: fomo-islamabad
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: FOMO_DEMO # sample activity and a shared demo member, for a class demo
+        value: "true"
+      - key: FOMO_SHOW_OTP # shows a sign-up code on the page only when it can't be sent
+        value: "true"
+      - key: MONGODB_DB
+        value: fomo
+      - key: MONGODB_URI # from MongoDB Atlas
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

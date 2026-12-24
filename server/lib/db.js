@@ -19,9 +19,12 @@ const COLLECTIONS = [
  * multi-document transactions, so "only one of these may exist" is a unique index, never just a check in code.
  */
 const INDEXES = {
-  users: [[{ id: 1 }, { unique: true }], [{ email: 1 }, { unique: true }]],
+  users: [[{ id: 1 }, { unique: true }],
+    // People sign up with an email or a phone, so either can be missing: each index covers only accounts that have one.
+    [{ email: 1 }, { unique: true, name: 'one_account_per_email', partialFilterExpression: { email: { $type: 'string' } } }],
+    [{ phone: 1 }, { unique: true, name: 'one_account_per_phone', partialFilterExpression: { phoneLogin: true } }]],
   sessions: [[{ tokenHash: 1 }, { unique: true }], [{ userId: 1 }], [{ expiresAt: 1 }]],
-  challenges: [[{ id: 1 }, { unique: true }], [{ 'pending.email': 1 }]],
+  challenges: [[{ id: 1 }, { unique: true }], [{ contact: 1 }]],
   resets: [[{ tokenHash: 1 }, { unique: true }], [{ userId: 1 }], [{ expiresAt: 1 }]],
   cities: [[{ id: 1 }, { unique: true }]],
   areas: [[{ city: 1, name: 1 }, { unique: true }]],
@@ -96,6 +99,12 @@ class Store {
     for (const [name, list] of Object.entries(INDEXES)) {
       for (const [keys, opts] of list) await this.mongo.collection(name).createIndex(keys, opts || {});
     }
+    await this.dropOldIndexes(); // only after its replacement exists
+  }
+
+  /** Databases made before phone sign-up have an email index that allows only one account without an email. */
+  async dropOldIndexes() {
+    try { await this.mongo.collection('users').dropIndex('email_1'); } catch (err) { if (![26, 27].includes(err.code)) throw err; }
   }
 
   /** True once the starting data has been written. */

@@ -124,7 +124,7 @@ What was changed because of the audit:
 
 **Why no framework?** It let us show how routing, state and rendering work. The price is more code of our own.
 
-**What are the limits?** One server process, no SMS provider, emails only when an email account is connected, no document upload for verification, and hosts must confirm payments by hand.
+**What are the limits?** One server process, emails and texts only once a service is connected, no document upload for verification, and hosts must confirm payments by hand.
 
 ## 7. Order for the demo (10 to 12 minutes)
 

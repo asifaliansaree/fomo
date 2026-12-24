@@ -3,6 +3,8 @@ const { publicMe } = require('../lib/auth');
 const { HttpError, Checker } = require('../lib/validate');
 const { publishedEvents, eventView, availability, bookableDate, venueViews, crewViews, ratingOf, reviewView, ACTIVE } = require('../lib/domain');
 const { areaPoints, areaList } = require('../lib/geo');
+const { rateLimiter } = require('../lib/http');
+const { isDemo } = require('../seed/demo');
 
 /** Public host cards: ratings and event counts are worked out from reviews and listings, and payout details are stripped. */
 async function hostCards(db, events) {
@@ -40,8 +42,18 @@ module.exports = function register(deps) {
       hosts: await hostCards(db, events),
       refundPolicies: Object.fromEntries(policies.map((p) => [p.id, p.text])),
       collections, faqs, events, crews, venues,
-      stats: { members, booked }
+      stats: { members, booked },
+      demo: isDemo()
     };
+  });
+
+  const limitNames = rateLimiter(deps.rateFactor ? 20 * deps.rateFactor : 20, 60e3);
+  /** The name of the place someone is at, for the "near …" label. POST keeps positions out of web addresses and logs. */
+  route('POST', '/api/location/name', async ({ body, ip }) => {
+    limitNames(ip);
+    const { lat, lng } = body;
+    if (typeof lat !== 'number' || typeof lng !== 'number' || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) throw new HttpError(422, 'invalid_position', 'Send lat and lng as numbers.');
+    return { name: await deps.placeName(lat, lng) };
   });
 
   route('GET', '/api/events', async ({ db, query }) => {
@@ -67,7 +79,7 @@ module.exports = function register(deps) {
     const email = c.email('email');
     c.done();
     await db.newsletter.change({ email }, { $setOnInsert: { email, createdAt: Date.now() } }, { upsert: true });
-    return { ok: true, message: 'You’re on the list. Emails start once an email service is connected (see README).' };
+    return { ok: true, message: 'You’re on the list. Weekly emails haven’t started yet.' };
   });
 
   /* Plain pages for search engines. */

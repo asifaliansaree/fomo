@@ -22,7 +22,7 @@ const dbName = `fomo_test_${process.pid}_${Date.now().toString(36)}`;
 before(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fomo-test-'));
   process.env.NODE_ENV = 'test';
-  const notify = { siteUrl: 'http://fomo.test', sms: (to, message) => outbox.push({ to, message }), email: async (to, message, subject) => { if (mailDown) throw new Error('mail server is down'); outbox.push({ to, message, subject }); } };
+  const notify = { siteUrl: 'http://fomo.test', sms: async (to, message) => outbox.push({ to, message }), email: async (to, message, subject) => { if (mailDown) throw new Error('mail server is down'); outbox.push({ to, message, subject }); } };
   app = await createApp({ mongoUri, dbName, notify, uploadsDir: path.join(tmp, 'uploads') });
   server = http.createServer((req, res) => app.handle(req, res));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -52,7 +52,7 @@ function client() {
 }
 
 async function signUp(call, email) {
-  const s = await call('POST', '/api/auth/signup', { name: 'Test User', email, phone: '03123456789', password: 'secret123', city: 'islamabad', interests: ['sports'], age16: true, terms: true });
+  const s = await call('POST', '/api/auth/signup', { name: 'Test User', contact: email, password: 'secret123', city: 'islamabad', interests: ['sports'], age16: true, terms: true });
   assert.equal(s.status, 200, JSON.stringify(s.data));
   assert.match(s.data.devCode, /^\d{6}$/);
   const v = await call('POST', '/api/auth/verify', { challengeId: s.data.challengeId, code: s.data.devCode });
@@ -83,12 +83,12 @@ test('mutations without the client header are rejected (CSRF guard)', async () =
   assert.equal(res.status, 403);
 });
 
-test('sign-up validates input and needs the SMS code', async () => {
+test('sign-up validates input and needs the code', async () => {
   const call = client();
-  const bad = await call('POST', '/api/auth/signup', { name: 'A', email: 'nope', phone: '123', password: 'short', interests: [] });
+  const bad = await call('POST', '/api/auth/signup', { name: 'A', contact: 'nope', password: 'short', interests: [] });
   assert.equal(bad.status, 422);
-  for (const k of ['name', 'email', 'phone', 'password', 'interests', 'age16', 'terms']) assert.ok(bad.data.error.fields[k], `expected error for ${k}`);
-  const s = await call('POST', '/api/auth/signup', { name: 'Code Test', email: 'code@test.pk', phone: '03001234567', password: 'secret123', city: 'rawalpindi', interests: ['music'], age16: true, terms: true });
+  for (const k of ['name', 'contact', 'password', 'interests', 'age16', 'terms']) assert.ok(bad.data.error.fields[k], `expected error for ${k}`);
+  const s = await call('POST', '/api/auth/signup', { name: 'Code Test', contact: 'code@test.pk', password: 'secret123', city: 'rawalpindi', interests: ['music'], age16: true, terms: true });
   const wrong = await call('POST', '/api/auth/verify', { challengeId: s.data.challengeId, code: s.data.devCode === '000000' ? '111111' : '000000' });
   assert.equal(wrong.status, 422);
   const ok = await call('POST', '/api/auth/verify', { challengeId: s.data.challengeId, code: s.data.devCode });
@@ -99,8 +99,8 @@ test('sign-up validates input and needs the SMS code', async () => {
 
 test('login works for the seeded demo account and rejects a wrong password', async () => {
   const call = client();
-  assert.equal((await call('POST', '/api/auth/login', { email: 'demo@fomo.pk', password: 'wrong-pass1' })).status, 401);
-  const r = await call('POST', '/api/auth/login', { email: 'demo@fomo.pk', password: 'demo12345' });
+  assert.equal((await call('POST', '/api/auth/login', { contact: 'demo@fomo.pk', password: 'wrong-pass1' })).status, 401);
+  const r = await call('POST', '/api/auth/login', { contact: 'demo@fomo.pk', password: 'demo12345' });
   assert.equal(r.status, 200);
   assert.equal(r.data.me.role, 'member');
 });
@@ -141,7 +141,7 @@ test('reserving a paid event: no platform fee, pay the host, host confirms', asy
   // A guest cannot confirm their own payment.
   assert.equal((await guest('POST', `/api/host/bookings/${b.ref}/decision`, { action: 'confirm' })).status, 404);
   // Sample listings have no owner account, so the one admin acts for them.
-  await staff('POST', '/api/auth/login', { email: 'admin@fomo.pk', password: 'admin12345' });
+  await staff('POST', '/api/auth/login', { contact: 'admin@fomo.pk', password: 'admin12345' });
   const list = (await staff('GET', '/api/host/bookings')).data.bookings;
   const row = list.find((x) => x.ref === b.ref);
   assert.equal(row.payment.txnId, 'TXN 88412');
@@ -196,7 +196,7 @@ test('a court slot cannot be double-booked', async () => {
 test('cancelling: nothing owed before paying, the host rule after', async () => {
   const call = client(); const staff = client();
   await signUp(call, 'cancel@test.pk');
-  await staff('POST', '/api/auth/login', { email: 'admin@fomo.pk', password: 'admin12345' });
+  await staff('POST', '/api/auth/login', { contact: 'admin@fomo.pk', password: 'admin12345' });
   const day = new Date(Date.now() + 5 * 3600e3 + 2 * 864e5).toISOString().slice(0, 10);
   const book = async (key) => {
     const av = (await call('GET', '/api/availability?date=' + day)).data;
@@ -244,7 +244,7 @@ test('any member can list an event; it goes live after the admin approves, and t
   assert.equal((await host('GET', '/api/bootstrap')).data.me.payout.accountNumber, '0312 3456789', 'remembered for next time');
   assert.ok(!(await host('GET', '/api/bootstrap')).data.events.some((e) => e.id === id), 'pending listing must not be public');
   assert.equal((await host('POST', '/api/admin/decisions', { kind: 'event', id, decision: 'approved' })).status, 403, 'members cannot approve');
-  await staff('POST', '/api/auth/login', { email: 'admin@fomo.pk', password: 'admin12345' });
+  await staff('POST', '/api/auth/login', { contact: 'admin@fomo.pk', password: 'admin12345' });
   assert.equal((await staff('POST', '/api/admin/decisions', { kind: 'event', id, decision: 'approved' })).status, 200);
   assert.ok((await guest('GET', '/api/bootstrap')).data.events.some((e) => e.id === id));
 
@@ -306,7 +306,7 @@ test('MongoDB itself refuses a second active booking for the same slot', async (
 
 test('query operators sent as input are treated as bad input, not run', async () => {
   const call = client();
-  assert.equal((await call('POST', '/api/auth/login', { email: { $ne: null }, password: { $ne: null } })).status, 401);
+  assert.equal((await call('POST', '/api/auth/login', { contact: { $ne: null }, password: { $ne: null } })).status, 401);
   assert.equal((await call('POST', '/api/auth/verify', { challengeId: { $ne: null }, code: '123456' })).status, 410);
   await signUp(call, 'inject@test.pk');
   assert.equal((await call('POST', '/api/orders', { idempotencyKey: 'inject-key-1', type: 'event', eventId: { $ne: null }, tierId: 'rsvp', qty: 1, ...person('inject@test.pk') })).status, 404);
@@ -375,7 +375,7 @@ const eventForm = (over = {}, days = 6) => ({
 const crewForm = (name, visibility) => ({ name, desc: 'We meet every week and look after each other on the way there.', cat: 'outdoors', city: 'islamabad', visibility, rules: ['Be kind'], first: '', policy: true });
 async function adminClient() {
   const staff = client();
-  assert.equal((await staff('POST', '/api/auth/login', { email: 'admin@fomo.pk', password: 'admin12345' })).status, 200);
+  assert.equal((await staff('POST', '/api/auth/login', { contact: 'admin@fomo.pk', password: 'admin12345' })).status, 200);
   return staff;
 }
 const book = (call, e, key, qty = 1) => call('POST', '/api/orders', { idempotencyKey: key, type: 'event', eventId: e.id, tierId: 'general', qty, name: 'Test User', phone: '03123456789', email: 'x@test.pk' });
@@ -418,14 +418,14 @@ test('a crew where members approve: a stranger waits, and cannot read the chat u
 test('forgotten password: a one-time link changes it and signs out every device', async () => {
   const call = client(); const phone = client();
   await signUp(call, 'forgot@test.pk');
-  await phone('POST', '/api/auth/login', { email: 'forgot@test.pk', password: 'secret123' });
-  const known = await call('POST', '/api/auth/forgot', { email: 'forgot@test.pk' });
+  await phone('POST', '/api/auth/login', { contact: 'forgot@test.pk', password: 'secret123' });
+  const known = await call('POST', '/api/auth/forgot', { contact: 'forgot@test.pk' });
   const mail = outbox.at(-1);
   assert.equal(mail.to, 'forgot@test.pk');
   const token = mail.message.split('/reset#')[1].split('\n')[0];
   assert.match(token, /^[0-9a-f]{64}$/);
   const sent = outbox.length;
-  const unknown = await call('POST', '/api/auth/forgot', { email: 'nobody@test.pk' });
+  const unknown = await call('POST', '/api/auth/forgot', { contact: 'nobody@test.pk' });
   assert.deepEqual(unknown.data, known.data, 'the answer never says who has an account');
   assert.equal(outbox.length, sent, 'and nothing is sent');
   assert.ok(!JSON.stringify(await app.store.db.resets.list()).includes(token), 'only a hash of the token is stored');
@@ -435,10 +435,10 @@ test('forgotten password: a one-time link changes it and signs out every device'
   const both = await Promise.all([1, 2].map(() => client()('POST', '/api/auth/reset', { token, password: 'brandnew99' })));
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 410], 'the link works once');
   assert.equal((await phone('GET', '/api/auth/me')).data.me, null, 'old sessions are gone');
-  assert.equal((await phone('POST', '/api/auth/login', { email: 'forgot@test.pk', password: 'secret123' })).status, 401);
-  assert.equal((await phone('POST', '/api/auth/login', { email: 'forgot@test.pk', password: 'brandnew99' })).status, 200);
+  assert.equal((await phone('POST', '/api/auth/login', { contact: 'forgot@test.pk', password: 'secret123' })).status, 401);
+  assert.equal((await phone('POST', '/api/auth/login', { contact: 'forgot@test.pk', password: 'brandnew99' })).status, 200);
 
-  await call('POST', '/api/auth/forgot', { email: 'forgot@test.pk' });
+  await call('POST', '/api/auth/forgot', { contact: 'forgot@test.pk' });
   const late = outbox.at(-1).message.split('/reset#')[1].split('\n')[0];
   await app.store.db.resets.changeAll({}, { $set: { expiresAt: Date.now() - 1 } });
   assert.equal((await call('POST', '/api/auth/reset', { token: late, password: 'brandnew77' })).status, 410, 'links expire');
@@ -493,12 +493,12 @@ test('broken input gets a clear 400 or 422, never a server error', async () => {
   assert.equal((await fetch(base + '/api/auth/me', { headers: { Cookie: 'fomo_session=%E0%A4%A' } })).status, 200, 'a broken cookie just means signed out');
 
   // Every route that takes a body, with odd but valid JSON.
-  const login = await send('/api/auth/login', 'POST', JSON.stringify({ email: 'admin@fomo.pk', password: 'admin12345' }));
+  const login = await send('/api/auth/login', 'POST', JSON.stringify({ contact: 'admin@fomo.pk', password: 'admin12345' }));
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const posts = ['/api/auth/signup', '/api/auth/verify', '/api/auth/login', '/api/auth/forgot', '/api/auth/reset', '/api/newsletter', '/api/crews', '/api/crews/weekend-hikers/messages', '/api/crews/weekend-hikers/requests/x', '/api/reports',
     '/api/venue-requests', '/api/holds', '/api/orders', '/api/bookings/x/paid', '/api/bookings/x/review', '/api/host/bookings/x/decision', '/api/host/events', '/api/admin/decisions'];
   const routes = posts.map((u) => ['POST', u]).concat([['PATCH', '/api/me/prefs'], ['PUT', '/api/me/payout'], ['PATCH', '/api/host/events/x/payout'], ['PUT', '/api/host/events/x']]);
-  const keys = ['email', 'password', 'name', 'code', 'token', 'challengeId', 'payout', 'permit', 'rules', 'interests', 'date', 'type', 'eventId', 'holdId', 'kind', 'id', 'text', 'idempotencyKey'];
+  const keys = ['contact', 'email', 'password', 'name', 'code', 'token', 'challengeId', 'payout', 'permit', 'rules', 'interests', 'date', 'type', 'eventId', 'holdId', 'kind', 'id', 'text', 'idempotencyKey'];
   for (const [method, url] of routes) {
     for (const v of [null, {}, [], { $gt: '' }, 1e999, 'x'.repeat(3000)]) {
       const r = await send(url, method, JSON.stringify(Object.fromEntries(keys.map((k) => [k, v]))), cookie);
@@ -518,10 +518,10 @@ test('privacy settings: initials show in a crew only while the profile is public
 });
 
 /** A member with one confirmed booking, moved to start in `hours` hours as if it was made a week ago. */
-async function bookedMember(email, hours, set = {}) {
+async function bookedMember(email, hours, set = {}, bookingEmail = email) {
   const call = client();
   await signUp(call, email);
-  const r = await call('POST', '/api/orders', { idempotencyKey: `remind-${email}`, type: 'event', eventId: 'saidpur-photo-walk', tierId: 'rsvp', qty: 1, name: 'Test User', phone: '03123456789', email });
+  const r = await call('POST', '/api/orders', { idempotencyKey: `remind-${email}`, type: 'event', eventId: 'saidpur-photo-walk', tierId: 'rsvp', qty: 1, name: 'Test User', phone: '03123456789', email: bookingEmail });
   assert.equal(r.status, 201, JSON.stringify(r.data));
   const ref = r.data.booking.ref;
   await app.store.db.bookings.change({ ref }, { $set: { whenTs: Date.now() + hours * 3600e3, createdAt: Date.now() - 7 * 864e5, ...set } });
@@ -590,4 +590,139 @@ test('emails are handed to the SMTP server with the right address, subject and t
   assert.match(got, /Subject: Reminder: hike/);
   assert.match(got, /See you there/);
   assert.equal(createNotify({ siteUrl: '', env: {} }).emailConnected, false, 'without settings nothing is sent');
+});
+
+const signupBody = (contact) => ({ name: 'Test User', contact, password: 'secret123', city: 'islamabad', interests: ['sports'], age16: true, terms: true });
+
+test('the 6-digit code goes to whichever one was used: the email or the mobile number', async () => {
+  const from = outbox.length;
+  const byMail = (await client()('POST', '/api/auth/signup', signupBody('Codes@Test.pk'))).data;
+  const byPhone = (await client()('POST', '/api/auth/signup', signupBody('+92 321 5550001'))).data;
+  const [mail, sms] = outbox.slice(from);
+  assert.equal(outbox.length, from + 2, 'one message each');
+  assert.deepEqual([mail.to, byMail.channel], ['codes@test.pk', 'email']);
+  assert.deepEqual([sms.to, byPhone.channel, byPhone.sentTo], ['03215550001', 'phone', '0321 ••• 001']);
+  assert.ok(mail.message.includes(byMail.devCode) && mail.subject.includes(byMail.devCode));
+  assert.ok(sms.message.includes(byPhone.devCode));
+});
+
+test('people can sign up, log in and reset with only a mobile number', async () => {
+  const call = client();
+  const me = await signUp(call, '0321 5550002');
+  assert.deepEqual([me.phone, me.email, me.phoneVerified, me.emailVerified], ['03215550002', null, true, false]);
+  await signUp(client(), '03215550003'); // a second account without an email is fine
+  assert.equal((await client()('POST', '/api/auth/login', { contact: '+923215550002', password: 'secret123' })).status, 200, 'same number, written differently');
+  const again = await client()('POST', '/api/auth/signup', signupBody('+923215550002'));
+  assert.match(again.data.error.fields.contact, /number already exists/);
+  await client()('POST', '/api/auth/forgot', { contact: '03215550002' });
+  assert.equal(outbox.at(-1).to, '03215550002');
+  assert.match(outbox.at(-1).message, /\/reset#[0-9a-f]{64}/);
+  // Two people verifying the same number at once: one account.
+  const pair = [];
+  for (let i = 0; i < 2; i++) { const s = (await client()('POST', '/api/auth/signup', signupBody('03215550004'))).data; pair.push(s); if (!i) await app.store.db.challenges.change({ id: s.challengeId }, { $set: { contact: 'kept' } }); }
+  const done = await Promise.all(pair.map((s) => client()('POST', '/api/auth/verify', { challengeId: s.challengeId, code: s.devCode })));
+  assert.deepEqual(done.map((r) => r.status).sort(), [201, 409]);
+});
+
+test('a code that was really sent is not shown on the page, and a failed send says so', async () => {
+  app.notify.emailConnected = true;
+  try {
+    const s = await client()('POST', '/api/auth/signup', signupBody('private-code@test.pk'));
+    assert.deepEqual([s.status, s.data.delivered, s.data.devCode], [200, true, undefined]);
+    mailDown = true;
+    const failed = await client()('POST', '/api/auth/signup', signupBody('no-mail@test.pk'));
+    assert.deepEqual([failed.status, failed.data.error.code], [502, 'send_failed']);
+  } finally { mailDown = false; app.notify.emailConnected = false; }
+});
+
+test('texts are handed to Twilio in international format, and reminders reach people without an email', async () => {
+  const { createNotify } = require('../server/lib/notify');
+  const seen = [];
+  const fake = http.createServer((req, res) => { let b = ''; req.on('data', (d) => { b += d; }).on('end', () => { seen.push({ url: req.url, auth: req.headers.authorization, form: Object.fromEntries(new URLSearchParams(b)) }); res.writeHead(seen.length > 1 ? 400 : 201, { 'Content-Type': 'application/json' }); res.end('{"message":"not a real number"}'); }); });
+  await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+  try {
+    const notify = createNotify({ siteUrl: '', env: { TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 'secret', TWILIO_FROM: '+15550001', TWILIO_API_URL: `http://127.0.0.1:${fake.address().port}` } });
+    await notify.sms('03111111111', 'sample account'); // only printed
+    await notify.sms('03215550009', 'hello');
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].url, '/2010-04-01/Accounts/AC1/Messages.json');
+    assert.equal(seen[0].auth, 'Basic ' + Buffer.from('AC1:secret').toString('base64'));
+    assert.deepEqual(seen[0].form, { To: '+923215550009', From: '+15550001', Body: 'hello' });
+    await assert.rejects(notify.sms('03215550009', 'again'), /400: not a real number/);
+  } finally { fake.close(); }
+  const { ref } = await bookedMember('03215550010', 20, {}, 'someone@test.pk');
+  await app.remind();
+  assert.ok(outbox.some((m) => m.to === '03215550010' && m.message.includes(ref)));
+});
+
+test('a database with the old email index is upgraded when the server starts', async () => {
+  const name = `${dbName}_old`;
+  const old = await Store.connect({ uri: mongoUri, dbName: name });
+  try {
+    await old.mongo.collection('users').createIndex({ email: 1 }, { unique: true });
+    await old.db.users.add({ id: 'a', email: 'a@test.pk', phone: '03000000001' });
+    await old.db.users.add({ id: 'b', email: 'b@test.pk', phone: '03000000001' }); // shared numbers were allowed before
+    await old.ensureIndexes();
+    await old.ensureIndexes();
+    await old.db.users.add({ id: 'c', phone: '03000000002', phoneLogin: true });
+    await old.db.users.add({ id: 'd', phone: '03000000003', phoneLogin: true });
+    await assert.rejects(old.db.users.add({ id: 'e', email: 'a@test.pk' }), { code: 11000 });
+  } finally { await old.drop(); await old.close(); }
+});
+
+test('a position gets a place name: rounded, asked once, and never an error', async () => {
+  const { createPlaceNames } = require('../server/lib/place-name');
+  const asked = []; let broken = false;
+  const fake = http.createServer((req, res) => { asked.push(new URL(req.url, 'http://x').searchParams); res.writeHead(broken ? 503 : 200, { 'Content-Type': 'application/json' }); res.end('{"address":{"suburb":"F-7","city":"Islamabad"}}'); });
+  await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+  try {
+    const placeName = createPlaceNames({ url: `http://127.0.0.1:${fake.address().port}`, gapMs: 1 });
+    assert.deepEqual(await Promise.all([placeName(33.72149, 73.05712), placeName(33.72151, 73.05698)]), ['F-7', 'F-7']);
+    assert.deepEqual([asked[0].get('lat'), asked[0].get('lon')], ['33.721', '73.057']);
+    await placeName(33.721, 73.057);
+    assert.ok(asked.length <= 2);
+    broken = true;
+    assert.equal(await placeName(33.6, 73.1), null);
+  } finally { fake.close(); }
+  for (const body of [{}, { lat: '33', lng: 73 }, { lat: 91, lng: 0 }, { lat: null, lng: null }]) assert.equal((await client()('POST', '/api/location/name', body)).status, 422);
+});
+
+test('emails can go through Brevo over HTTPS', async () => {
+  const { createNotify } = require('../server/lib/notify');
+  let got, status = 201;
+  const fake = http.createServer((req, res) => { let b = ''; req.on('data', (d) => { b += d; }).on('end', () => { got = { url: req.url, key: req.headers['api-key'], body: JSON.parse(b) }; res.writeHead(status, { 'Content-Type': 'application/json' }); res.end('{"message":"sender not valid"}'); }); });
+  await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+  try {
+    const notify = createNotify({ siteUrl: '', env: { BREVO_API_KEY: 'k', MAIL_FROM: 'fomo <team@test.pk>', BREVO_API_URL: `http://127.0.0.1:${fake.address().port}` } });
+    assert.equal(notify.emailConnected, true);
+    await notify.email('demo@fomo.pk', 'sample'); assert.equal(got, undefined);
+    await notify.email('a@test.pk', 'Hello', 'Hi');
+    assert.deepEqual(got, { url: '/v3/smtp/email', key: 'k', body: { sender: { name: 'fomo', email: 'team@test.pk' }, to: [{ email: 'a@test.pk' }], subject: 'Hi', textContent: 'Hello' } });
+    status = 400;
+    await assert.rejects(notify.email('a@test.pk', 'Hello'), /400: sender not valid/);
+  } finally { fake.close(); }
+});
+
+test('a public demo keeps its shared member and sample activity, without the known admin password', async () => {
+  const { keepDemo } = require('../server/seed/demo');
+  const old = { NODE_ENV: process.env.NODE_ENV, ADMIN_PASSWORD: process.env.ADMIN_PASSWORD, FOMO_DEMO: process.env.FOMO_DEMO };
+  Object.assign(process.env, { NODE_ENV: 'production', ADMIN_PASSWORD: 'a-new-password-1', FOMO_DEMO: 'true' });
+  let site, web;
+  try {
+    site = await createApp({ mongoUri, dbName: `${dbName}_demo`, notify: app.notify });
+    web = http.createServer((req, res) => site.handle(req, res));
+    await new Promise((r) => web.listen(0, '127.0.0.1', r));
+    const login = (contact, password) => fetch(`http://127.0.0.1:${web.address().port}/api/auth/login`, { method: 'POST', headers: { 'X-Fomo-Client': 'web', 'Content-Type': 'application/json' }, body: JSON.stringify({ contact, password }) }).then((r) => r.status);
+    assert.deepEqual([await login('demo@fomo.pk', 'demo12345'), await login('admin@fomo.pk', 'admin12345')], [200, 401]);
+    const { db } = site.store, n = await db.bookings.count({ demo: true });
+    assert.ok(n > 0);
+    const one = (await db.bookings.list({ demo: true }, { limit: 1 }))[0].ref;
+    await keepDemo(db); assert.ok(await db.bookings.has({ ref: one }), 'nothing changes while plans are still coming up');
+    await db.users.remove({ email: 'demo@fomo.pk' });
+    await keepDemo(db); assert.ok(await db.users.has({ email: 'demo@fomo.pk' }));
+  } finally {
+    for (const [k, v] of Object.entries(old)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    if (web) web.close();
+    if (site) { await site.store.drop(); await site.close(); }
+  }
 });

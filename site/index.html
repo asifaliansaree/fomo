@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fomo · Your city. Your people. Your next story.</title>
+  <meta name="description" content="Find events, crews and sports courts in Islamabad and Rawalpindi. A CS344 Web Engineering project.">
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@800&family=Geist:wght@400;500;600;800&display=swap">
+  <style>
+    :root { --paper: #F5F3EF; --ink: #0E0E11; --muted: #67646E; --line: #E3DFD8; --violet: #5B3DF5; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.55 Geist, 'Helvetica Neue', Arial, sans-serif; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px); }
+    header { display: flex; justify-content: space-between; align-items: center; padding-block: 20px; }
+    .logo { font-weight: 800; font-size: 27px; letter-spacing: -.06em; }
+    .logo i { display: inline-block; width: .4em; height: .4em; margin-left: .08em; vertical-align: .45em; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #FF4FA3, var(--violet)); }
+    a { color: inherit; }
+    h1, h2 { font-weight: 800; letter-spacing: -.045em; line-height: 1; margin: 0; text-wrap: balance; }
+    h1 { font-size: clamp(42px, 7.4vw, 88px); max-width: 12ch; }
+    h1 em { font: 800 1em/1 'Bricolage Grotesque', Geist, sans-serif; color: var(--violet); }
+    h2 { font-size: clamp(30px, 4.4vw, 48px); }
+    h3 { margin: 0; font-size: 19px; letter-spacing: -.02em; }
+    p { margin: 0; }
+    .hero { padding-block: clamp(32px, 6vw, 72px) 48px; }
+    .lede { max-width: 52ch; margin: 22px 0 28px; font-size: 19px; color: var(--muted); }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn { display: inline-flex; align-items: center; min-height: 52px; padding: 0 26px; border-radius: 999px; font-weight: 600; text-decoration: none; background: #fff; border: 1px solid var(--line); }
+    .btn:hover { border-color: var(--ink); }
+    .btn.main { background: var(--violet); border-color: var(--violet); color: #fff; }
+    .btn.main:hover { background: #4529D9; }
+    a:focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; }
+    .hint { margin-top: 16px; font-size: 15px; color: var(--muted); }
+    img { display: block; width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--line); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 32px 24px; margin-top: 28px; }
+    figure { margin: 0; }
+    figcaption { padding-top: 14px; color: var(--muted); }
+    figcaption h3 { color: var(--ink); margin-bottom: 4px; }
+    section { padding-block: 48px; }
+    .try { max-width: 62ch; padding-left: 22px; margin: 20px 0 0; }
+    .try li { margin-bottom: 10px; }
+    footer { border-top: 1px solid var(--line); padding-block: 28px 48px; font-size: 15px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="wrap"><span class="logo">fomo<i></i></span><a href="https://github.com/asifaliansaree/fomo">Source code</a></header>
+  <main class="wrap">
+    <div class="hero">
+      <h1>Your city. Your people. Your next <em>story.</em></h1>
+      <p class="lede">fomo helps people in Islamabad and Rawalpindi find something to do and someone to do it with: events, crews and sports courts in one place.</p>
+      <div class="row"><a class="btn main" href="https://fomo-islamabad.onrender.com">Open the live app</a><a class="btn" href="https://fomo-islamabad.onrender.com/login">Log in with the demo account</a></div>
+      <p class="hint">The app sleeps when nobody is using it, so the first page can take about a minute.</p>
+    </div>
+    <img src="img/home.jpg" alt="The fomo home page, showing this week’s plans" width="1920" height="1230">
+    <section>
+      <h2>What you can do</h2>
+      <div class="grid">
+      <figure><img src="img/explore.jpg" alt="Screenshot of the find something to do screen in fomo" width="1920" height="1230" loading="lazy"><figcaption><h3>Find something to do</h3><p>Search in English or Roman Urdu, then filter by date, price, area or distance from you.</p></figcaption></figure>
+      <figure><img src="img/event.jpg" alt="Screenshot of the reserve a spot screen in fomo" width="1920" height="1230" loading="lazy"><figcaption><h3>Reserve a spot</h3><p>See the time, place and spots left. The server never sells more spots than there are.</p></figcaption></figure>
+      <figure><img src="img/venue.jpg" alt="Screenshot of the book a court screen in fomo" width="1920" height="1230" loading="lazy"><figcaption><h3>Book a court</h3><p>Pick a day and an hour. Two people can’t book the same slot.</p></figcaption></figure>
+      <figure><img src="img/crew.jpg" alt="Screenshot of the join a crew screen in fomo" width="1920" height="1230" loading="lazy"><figcaption><h3>Join a crew</h3><p>Meet people who like the same things. Chat hides phone numbers.</p></figcaption></figure>
+      <figure><img src="img/my-plans.jpg" alt="Screenshot of the keep track of plans screen in fomo" width="1920" height="1230" loading="lazy"><figcaption><h3>Keep track of plans</h3><p>Follow each booking from reserved to paid to confirmed, with a reminder the day before.</p></figcaption></figure>
+      <figure><img src="img/hosting.jpg" alt="Screenshot of the host your own screen in fomo" width="1920" height="1230" loading="lazy"><figcaption><h3>Host your own</h3><p>List an event, see your guests and confirm their payments.</p></figcaption></figure>
+      </div>
+    </section>
+    <section>
+      <h2>Try it in two minutes</h2>
+      <ol class="try">
+        <li>Open the app and tap <b>Near me</b>. Plans are sorted by distance, and update as you move.</li>
+        <li>Choose <b>Log in</b>, then <b>Try it with the demo account</b>.</li>
+        <li>Reserve a free event and find it under <b>My plans</b>.</li>
+        <li>Join a crew and say hello in its chat.</li>
+      </ol>
+      <p class="hint">The listings are samples. Please don’t send real money to anyone shown there.</p>
+    </section>
+  </main>
+  <footer class="wrap">CS344 Web Engineering project by Asif Ali Ansaree and Huzaifa Ahadi. Built with Node.js, MongoDB and plain JavaScript.</footer>
+  <script>
+    // Wakes the app while the visitor reads, so it is more likely to be ready when they open it.
+    fetch('https://fomo-islamabad.onrender.com/api/health', { mode: 'no-cors' }).catch(function () {});
+  </script>
+</body>
+</html>

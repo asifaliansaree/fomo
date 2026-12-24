@@ -18,7 +18,7 @@ POST {{base}}/api/auth/login
 Content-Type: application/json
 X-Fomo-Client: web
 
-{ "email": "demo@fomo.pk", "password": "demo12345" }
+{ "contact": "demo@fomo.pk", "password": "demo12345" }
 
 ### Who am I?
 GET {{base}}/api/auth/me
