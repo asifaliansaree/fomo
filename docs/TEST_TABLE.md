@@ -1,7 +1,7 @@
 # Test table
 
-Run on 22 December 2026 with Node.js 24.21 and MongoDB Community 9.0.9 on macOS.
-**A** = covered by the automated suite (`npm test`, 25 of 25 passed). **B** = done step by step in Chrome against a separate test database.
+Run on 22 December 2026 (reminders added on 24 December) with Node.js 24.21 and MongoDB Community 9.0.9 on macOS.
+**A** = covered by the automated suite (`npm test`, 29 of 29 passed). **B** = done step by step in Chrome against a separate test database.
 
 | SRS | What was tested | Steps | Expected | Actual | Result | How |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -27,6 +27,7 @@ Run on 22 December 2026 with Node.js 24.21 and MongoDB Community 9.0.9 on macOS.
 | FR-12 | Edit an event | Change the title; change the date after someone booked | Goes back to review; date refused | pending; 422 | Pass | A, B |
 | FR-12 | Remove an event | Hold “Remove” | Listing gone, guests' bookings cancelled | 200, booking cancelled with a note | Pass | A, B |
 | FR-13 | Admin only | Open the queue as a member | 403 | 403 | Pass | A |
+| Extra | Reminder emails | Book a plan, run the reminder job 25 and 23 hours before it, and twice at once | One email, only inside the last 24 hours; none if cancelled, unpaid or switched off | Same | Pass | A |
 | FR-20 to 23 | Age gate and permits | Book an 18+ event without confirming; list a music event without a permit | 422 for both | 422 for both | Pass | A |
 | Security | Request without the client header | POST without `X-Fomo-Client` | 403 | 403 | Pass | A |
 | Security | Query operators as input | Send `{"$gt": ""}` as an email | Treated as bad input | No login, no data | Pass | A |

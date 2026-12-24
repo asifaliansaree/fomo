@@ -5,7 +5,8 @@ const { userFromRequest } = require('./lib/auth');
 const { HttpError } = require('./lib/validate');
 const { PAY_WINDOW_MS } = require('./lib/domain');
 const { prepare } = require('./seed/seed');
-const { terminalNotify } = require('./lib/notify');
+const { createNotify } = require('./lib/notify');
+const { sendReminders } = require('./lib/reminders');
 const { sendJson, sendError, readJson, decodePart, serveStatic, SECURITY_HEADERS } = require('./lib/http');
 
 /**
@@ -30,7 +31,7 @@ async function createApp(options = {}) {
   }
 
   const siteUrl = (process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
-  const deps = { store, route, uploadsDir, publicDir, siteUrl, notify: options.notify || terminalNotify({ siteUrl }) };
+  const deps = { store, route, uploadsDir, publicDir, siteUrl, notify: options.notify || createNotify({ siteUrl }) };
   require('./routes/public')(deps);
   require('./routes/auth')(deps);
   require('./routes/me')(deps);
@@ -53,7 +54,12 @@ async function createApp(options = {}) {
     ]);
   }
   await housekeeping();
-  const sweep = setInterval(() => housekeeping().catch((err) => console.error('[housekeeping]', err.message)), 60e3);
+  const remind = (now) => sendReminders(db, deps.notify, now);
+  const everyMinute = () => {
+    housekeeping().catch((err) => console.error('[housekeeping]', err.message));
+    remind().catch((err) => console.error('[reminder]', err.message));
+  };
+  const sweep = setInterval(everyMinute, 60e3);
   sweep.unref();
 
   async function handle(req, res) {
@@ -103,7 +109,7 @@ async function createApp(options = {}) {
     return sendJson(res, status, out === undefined ? { ok: true } : out, ctx.headers);
   }
 
-  return { handle, store, origin, housekeeping, close: () => { clearInterval(sweep); return store.close(); } };
+  return { handle, store, origin, housekeeping, remind, emailConnected: !!deps.notify.emailConnected, close: () => { clearInterval(sweep); return store.close(); } };
 }
 
 module.exports = { createApp };

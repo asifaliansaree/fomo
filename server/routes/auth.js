@@ -115,10 +115,12 @@ module.exports = function register({ route, notify }) {
       await db.resets.remove({ userId: user.id });
       await db.resets.add({ tokenHash: auth.sha256(token), userId: user.id, usedAt: null, createdAt: Date.now(), expiresAt: Date.now() + RESET_MS });
       // After "#" so the browser never sends the token to a server, a log or another site.
-      notify.email(email, `Reset your password (valid 30 minutes): ${notify.siteUrl}/reset#${token}`);
+      // Not awaited: waiting for the mail server would show, by the delay, that the account exists.
+      Promise.resolve(notify.email(email, `Reset your password (valid 30 minutes): ${notify.siteUrl}/reset#${token}\n\nDidn’t ask for this? Ignore this email and nothing changes.`, 'Reset your fomo password'))
+        .catch((err) => console.error(`[email] a reset link could not be sent: ${err.message}`));
     }
     // Same answer either way, so the form can't be used to discover who has an account.
-    return { ok: true, message: 'If that email has an account, a reset link is on its way. No email service is connected in this build, so the link is printed in the terminal running the server.' };
+    return { ok: true, message: `If that email has an account, a reset link is on its way.${notify.emailConnected ? ' Check your spam folder too.' : ' No email service is connected, so the link is printed in the terminal running the server.'}` };
   });
 
   /** Step 2: the link works once, and every device that was signed in is signed out. */

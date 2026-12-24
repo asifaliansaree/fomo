@@ -52,7 +52,7 @@ async function main() {
       console.log('    trust team   admin@fomo.pk / admin12345');
       console.log('');
     }
-    console.log('  Sign-up codes and password reset links are printed here, standing in for SMS and email.');
+    console.log(app.emailConnected ? '  Emails (reminders, password reset links) are sent for real. Sign-up codes are printed here.' : '  Sign-up codes, reminders and password reset links are printed here, standing in for SMS and email.');
     console.log('  Press Ctrl+C to stop.');
     console.log('');
   });

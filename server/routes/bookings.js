@@ -42,7 +42,7 @@ async function guestViews(db, bookings, now = Date.now()) {
   const reviewed = new Map(reviews.map((r) => [r.bookingRef, r.rating]));
   return bookings.map((b) => {
     const l = listing(b);
-    const { orderKey, ...pub } = b;
+    const { orderKey, remindedAt, reminderTries, reminderRetryAt, ...pub } = b;
     const out = { ...pub, hostName: l.hostName, refundPreview: isActive(b) && b.whenTs > now ? refundFor(b, now) : null, reviewed: reviewed.get(b.ref) || null };
     if (b.total > 0 && isActive(b)) out.payTo = l.payout;
     if (b.status === 'awaiting_payment') out.payBy = payDeadline(b);

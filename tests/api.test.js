@@ -15,13 +15,14 @@ const { ymd } = require('../server/lib/time');
 
 let server, base, app, tmp;
 const outbox = []; // what would have been texted or emailed
+let mailDown = false;
 const mongoUri = process.env.MONGODB_URI || DEFAULT_URI;
 const dbName = `fomo_test_${process.pid}_${Date.now().toString(36)}`;
 
 before(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fomo-test-'));
   process.env.NODE_ENV = 'test';
-  const notify = { siteUrl: 'http://fomo.test', sms: (to, message) => outbox.push({ to, message }), email: (to, message) => outbox.push({ to, message }) };
+  const notify = { siteUrl: 'http://fomo.test', sms: (to, message) => outbox.push({ to, message }), email: async (to, message, subject) => { if (mailDown) throw new Error('mail server is down'); outbox.push({ to, message, subject }); } };
   app = await createApp({ mongoUri, dbName, notify, uploadsDir: path.join(tmp, 'uploads') });
   server = http.createServer((req, res) => app.handle(req, res));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -421,7 +422,7 @@ test('forgotten password: a one-time link changes it and signs out every device'
   const known = await call('POST', '/api/auth/forgot', { email: 'forgot@test.pk' });
   const mail = outbox.at(-1);
   assert.equal(mail.to, 'forgot@test.pk');
-  const token = mail.message.split('/reset#')[1];
+  const token = mail.message.split('/reset#')[1].split('\n')[0];
   assert.match(token, /^[0-9a-f]{64}$/);
   const sent = outbox.length;
   const unknown = await call('POST', '/api/auth/forgot', { email: 'nobody@test.pk' });
@@ -438,7 +439,7 @@ test('forgotten password: a one-time link changes it and signs out every device'
   assert.equal((await phone('POST', '/api/auth/login', { email: 'forgot@test.pk', password: 'brandnew99' })).status, 200);
 
   await call('POST', '/api/auth/forgot', { email: 'forgot@test.pk' });
-  const late = outbox.at(-1).message.split('/reset#')[1];
+  const late = outbox.at(-1).message.split('/reset#')[1].split('\n')[0];
   await app.store.db.resets.changeAll({}, { $set: { expiresAt: Date.now() - 1 } });
   assert.equal((await call('POST', '/api/auth/reset', { token: late, password: 'brandnew77' })).status, 410, 'links expire');
 });
@@ -514,4 +515,79 @@ test('privacy settings: initials show in a crew only while the profile is public
   assert.equal((await call('PATCH', '/api/me/prefs', { publicProfile: false })).data.prefs.publicProfile, false);
   const after = (await call('POST', `/api/crews/${crew.id}/join`)).data.crew;
   assert.deepEqual([after.faces, after.members], [[], 1], 'still counted, no longer shown');
+});
+
+/** A member with one confirmed booking, moved to start in `hours` hours as if it was made a week ago. */
+async function bookedMember(email, hours, set = {}) {
+  const call = client();
+  await signUp(call, email);
+  const r = await call('POST', '/api/orders', { idempotencyKey: `remind-${email}`, type: 'event', eventId: 'saidpur-photo-walk', tierId: 'rsvp', qty: 1, name: 'Test User', phone: '03123456789', email });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  const ref = r.data.booking.ref;
+  await app.store.db.bookings.change({ ref }, { $set: { whenTs: Date.now() + hours * 3600e3, createdAt: Date.now() - 7 * 864e5, ...set } });
+  return { call, ref, mails: () => outbox.filter((m) => m.to === email && /^Reminder/.test(m.subject || '')) };
+}
+
+test('reminders: one email in the last 24 hours, never two', async () => {
+  const soon = await bookedMember('soon@test.pk', 23);
+  const later = await bookedMember('later@test.pk', 25);
+  await Promise.all([app.remind(), app.remind()]); // overlapping runs
+  await app.remind();
+  assert.equal(soon.mails().length, 1);
+  assert.match(soon.mails()[0].message, new RegExp(soon.ref));
+  assert.equal(later.mails().length, 0, 'too early');
+  await app.remind(Date.now() + 2 * 3600e3);
+  assert.equal(later.mails().length, 1);
+  const seen = (await soon.call('GET', `/api/bookings/${soon.ref}`)).data.booking;
+  assert.ok(!('remindedAt' in seen) && !('reminderTries' in seen), 'internal fields stay on the server');
+});
+
+test('reminders: not for people who opted out, cancelled, unpaid, just booked or past plans', async () => {
+  const off = await bookedMember('off@test.pk', 20);
+  await off.call('PATCH', '/api/me/prefs', { reminders: false });
+  const cancelled = await bookedMember('cancelled@test.pk', 20);
+  assert.equal((await cancelled.call('POST', `/api/bookings/${cancelled.ref}/cancel`)).status, 200);
+  const unpaid = await bookedMember('unpaid@test.pk', 20, { status: 'awaiting_payment', createdAt: Date.now() - 3600e3 });
+  const fresh = await bookedMember('fresh@test.pk', 20, { createdAt: Date.now() });
+  const past = await bookedMember('past@test.pk', -1);
+  await app.remind();
+  for (const m of [off, cancelled, unpaid, fresh, past]) assert.equal(m.mails().length, 0);
+});
+
+test('reminders: a failed email is tried again later', async () => {
+  const m = await bookedMember('retry@test.pk', 20);
+  mailDown = true;
+  try { await app.remind(); } finally { mailDown = false; }
+  await app.remind();
+  assert.equal(m.mails().length, 0, 'waits before trying again');
+  await app.remind(Date.now() + 11 * 60e3);
+  assert.equal(m.mails().length, 1);
+});
+
+test('emails are handed to the SMTP server with the right address, subject and text', async () => {
+  const { createNotify } = require('../server/lib/notify');
+  let got = '';
+  const smtp = require('net').createServer((s) => {
+    let data = false;
+    s.on('error', () => {});
+    s.write('220 test\r\n');
+    s.on('data', (d) => {
+      got += d;
+      if (data) { if (got.endsWith('\r\n.\r\n')) { data = false; s.write('250 ok\r\n'); } return; }
+      const cmd = String(d).slice(0, 4).toUpperCase();
+      if (cmd === 'DATA') { data = true; s.write('354 go\r\n'); } else if (cmd === 'QUIT') s.end('221 bye\r\n'); else s.write('250 ok\r\n');
+    });
+  });
+  await new Promise((r) => smtp.listen(0, '127.0.0.1', r));
+  try {
+    const notify = createNotify({ siteUrl: 'http://fomo.test', env: { SMTP_HOST: '127.0.0.1', SMTP_PORT: String(smtp.address().port), MAIL_FROM: 'fomo <hello@fomo.test>' } });
+    assert.equal(notify.emailConnected, true);
+    await notify.email('demo@fomo.pk', 'sample account', 'Never sent');
+    assert.equal(got, '', 'sample accounts never get real email');
+    await notify.email('guest@test.pk', 'See you there', 'Reminder: hike');
+  } finally { smtp.close(); }
+  assert.match(got, /RCPT TO:<guest@test\.pk>/);
+  assert.match(got, /Subject: Reminder: hike/);
+  assert.match(got, /See you there/);
+  assert.equal(createNotify({ siteUrl: '', env: {} }).emailConnected, false, 'without settings nothing is sent');
 });

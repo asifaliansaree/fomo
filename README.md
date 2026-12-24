@@ -68,14 +68,37 @@ These exist only for running fomo on your own computer. With `NODE_ENV=productio
 
 You can also create your own account. The 6-digit verification code is **printed in the terminal** (standing in for SMS) and, in development, shown on the page too. Password reset links are printed in the terminal as well.
 
+### Real emails
+
+fomo can email password reset links and a reminder 24 hours before each booked plan. It needs an email account to send from. With Gmail:
+
+1. Turn on 2-Step Verification for the Google account, then create an **App Password** at https://myaccount.google.com/apppasswords. Your normal password will not work.
+2. Copy `.env.example` to `.env` and fill in the `SMTP_` lines and `MAIL_FROM`. `.env` is ignored by Git; never commit it.
+3. Send yourself a sample:
+
+```bash
+npm run mail:test -- you@example.com
+```
+
+4. Start fomo with the settings loaded (plain `npm start` does not read `.env`):
+
+```bash
+npm run start:env
+```
+
+Who gets a reminder: anyone with a confirmed booking, or a payment the host has yet to confirm, unless they switched off *Reminders* in Settings. Nobody gets two for the same booking. Plans booked with less than 24 hours to go get none. The server must be running; if it was off at the 24-hour mark, the reminder goes out when it is back, as long as the plan hasn't started. A failed email is tried up to five times.
+
+Emails go to the address on the account. fomo verifies phone numbers, not email addresses, so a mistyped address would get someone else's reminder. The sample accounts (`demo@fomo.pk`, `admin@fomo.pk`) are never emailed; use your own account to try it.
+
 ### Useful commands
 
 | Command | What it does |
 | --- | --- |
 | `npm start` | Runs the server on http://localhost:3000 |
 | `npm run dev` | Same, but restarts automatically when you edit server files |
-| `npm test` | Runs the API test suite (25 end-to-end tests) in a throwaway database that is dropped afterwards |
+| `npm test` | Runs the API test suite (29 end-to-end tests) in a throwaway database that is dropped afterwards |
 | `npm run demo`, `npm run demo:remove` | Adds or removes sample members, crew joins, chat and bookings |
+| `npm run mail:test -- you@example.com` | Sends one sample reminder with the settings in `.env` |
 | `npm run seed` | Adds the starting content if the database is empty; changes nothing otherwise |
 | `npm run db:reset` | **Erases the `fomo` database**, accounts and bookings included, and adds the starting content again |
 | `PORT=4000 npm start` | Runs on another port (Windows PowerShell: `$env:PORT=4000; npm start`) |
@@ -110,8 +133,8 @@ In VS Code you can also press **F5** and choose **Run fomo server** or **Run tes
 | Court availability | Real holds and bookings only |
 | Payments | **Not handled by fomo.** Guests pay hosts directly; hosts confirm. Unpaid reservations are released after 24 hours. Sample payout details are not real accounts |
 | Location | Browser geolocation, kept in the browser. Area centre points are in the `areas` collection |
-| Password reset | Real one-time links (30 minutes); printed in the terminal instead of emailed |
-| Emails and reminders | No email service connected, so reminders are not sent |
+| Password reset | Real one-time links (30 minutes); emailed once you connect an email account, otherwise printed in the terminal |
+| Reminder emails | Sent 24 hours before each booked plan once you connect an email account (see [Real emails](#real-emails)); otherwise printed in the terminal |
 | Photos | Generated colour "aura" artwork stands in for real event photography |
 | Database | MongoDB Community Server, database `fomo` |
 
@@ -134,7 +157,8 @@ fomo/
 │   │   ├── domain.js       Business rules: availability, fees, refunds, views
 │   │   ├── payout.js       Validates a host's "how guests pay me" details
 │   │   ├── listings.js     Takes events down and cancels their bookings
-│   │   ├── notify.js       Where SMS and email leave the app (printed in the terminal)
+│   │   ├── notify.js       Where SMS and email leave the app
+│   │   ├── reminders.js    Finds plans starting within 24 hours and emails each guest once
 │   │   ├── geo.js          Finds coordinates for "near me"
 │   │   ├── http.js         JSON responses, body parsing, rate limits, static files
 │   │   └── time.js         Pakistan Standard Time helpers
@@ -230,7 +254,7 @@ All endpoints are under `/api` and return JSON. State-changing requests must sen
 
 - Upload of identity documents for verification (FR-3) and a public profile page (FR-2).
 - A calendar that venue owners manage themselves (FR-12).
-- Real SMS and email delivery, including reminders. Only `server/lib/notify.js` has to change.
+- Real SMS delivery. Only `server/lib/notify.js` has to change.
 - Real event photos, and replies from venues inside fomo.
 - Any other SRS requirement not in the table above.
 
@@ -238,7 +262,8 @@ All endpoints are under `/api` and return JSON. State-changing requests must sen
 
 ## Libraries, tools and credits
 
-- [`mongodb`](https://www.npmjs.com/package/mongodb) 7 (Apache-2.0), the official Node.js driver: the only npm dependency.
+- [`mongodb`](https://www.npmjs.com/package/mongodb) 7 (Apache-2.0), the official Node.js driver.
+- [`nodemailer`](https://www.npmjs.com/package/nodemailer) 11 (MIT-0), sends the emails.
 - Fonts: [Geist](https://fonts.google.com/specimen/Geist) and [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque) from Google Fonts (SIL Open Font License).
 - No front-end framework or CSS library.
 
@@ -259,7 +284,7 @@ All endpoints are under `/api` and return JSON. State-changing requests must sen
    | `FOMO_SHOW_OTP` | `true` only for a class demo, see below |
 
    The host provides `PORT` and HTTPS. Behind HTTPS the session cookie becomes `Secure` automatically. This setup has not been deployed yet, so try it well before you need it.
-3. **SMS and email.** Without a provider, codes and reset links appear only in the server log, so visitors could not sign up. For a class demo, `FOMO_SHOW_OTP=true` shows the sign-up code on the page. That means phone numbers are not really verified, so connect a provider in `server/lib/notify.js` before real use.
+3. **SMS and email.** Set the `SMTP_` variables so reminders and reset links are emailed. No SMS provider is connected, so sign-up codes appear only in the server log and visitors could not sign up. For a class demo, `FOMO_SHOW_OTP=true` shows the sign-up code on the page. That means phone numbers are not really verified, so connect an SMS provider in `server/lib/notify.js` before real use.
 4. **Uploaded permits** are saved in `server/uploads`. Free hosts erase that folder on every restart; use file storage for real use.
 5. **An existing database keeps its accounts.** If you point production at a database that was filled during development, change the admin password with *Forgot password* first.
 6. **Legal.** Have a Pakistani lawyer review the terms, refund policy and event-permit rules.
@@ -274,6 +299,7 @@ All endpoints are under `/api` and return JSON. State-changing requests must sen
 | `MONGODB_DB` | `fomo` | Database name |
 | `PUBLIC_URL` | `http://localhost:3000` | Used in password reset links and `sitemap.xml` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | (unset) | The admin login created on the first start in production |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | (unset) | The email account that sends reminders and reset links |
 | `FOMO_SHOW_OTP` | shown in development only | `true` or `false` forces showing the sign-up code on the page |
 | `NODE_ENV` | (unset) | `production` hides the verification code and skips the demo accounts |
 

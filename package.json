@@ -15,10 +15,12 @@
     "seed": "node server/seed/seed.js",
     "demo": "node server/seed/demo.js",
     "demo:remove": "node server/seed/demo.js --remove",
+    "mail:test": "node --env-file=.env server/sample-email.js",
     "test": "node --test",
     "db:reset": "node server/seed/seed.js --reset"
   },
   "dependencies": {
-    "mongodb": "^7.10.1"
+    "mongodb": "^7.10.1",
+    "nodemailer": "^11.1.0"
   }
 }

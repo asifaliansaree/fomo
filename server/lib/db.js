@@ -44,7 +44,7 @@ const INDEXES = {
     [{ ref: 1 }, { unique: true }],
     [{ orderKey: 1 }, { unique: true, partialFilterExpression: { orderKey: { $type: 'string' } } }], // a double-tap never books twice
     [{ slotKey: 1 }, { unique: true, name: 'one_active_booking_per_slot', partialFilterExpression: { slotKey: { $type: 'string' }, status: { $in: ACTIVE } } }],
-    [{ userId: 1, whenTs: 1 }], [{ type: 1, itemId: 1, whenTs: 1, status: 1 }], [{ status: 1, createdAt: 1 }]
+    [{ userId: 1, whenTs: 1 }], [{ type: 1, itemId: 1, whenTs: 1, status: 1 }], [{ status: 1, createdAt: 1 }], [{ status: 1, whenTs: 1 }]
   ],
   reports: [[{ id: 1 }, { unique: true }]],
   verifications: [[{ id: 1 }, { unique: true }]],
